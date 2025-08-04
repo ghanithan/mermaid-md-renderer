@@ -31,70 +31,119 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
     setExportError(null)
 
     try {
-      setExportProgress(20)
+      console.log('PDF Export: Starting...')
+      setExportProgress(10)
 
       // Find the actual content div inside the preview
       const contentDiv = previewRef.current.querySelector('[class*="overflow-auto"]') || previewRef.current
+      console.log('PDF Export: Found content div', { 
+        width: contentDiv.clientWidth, 
+        height: contentDiv.clientHeight,
+        scrollHeight: contentDiv.scrollHeight 
+      })
       
-      // Wait for all images to load
-      const images = contentDiv.querySelectorAll('img, svg')
-      await Promise.all(Array.from(images).map(img => {
+      setExportProgress(20)
+
+      // Wait for SVGs to be ready with timeout
+      const svgs = contentDiv.querySelectorAll('svg')
+      console.log(`PDF Export: Found ${svgs.length} SVG elements`)
+      
+      // Give SVGs a moment to render properly
+      if (svgs.length > 0) {
+        await new Promise(resolve => setTimeout(resolve, 500))
+      }
+
+      setExportProgress(30)
+
+      // Wait for images to load with timeout protection
+      const images = contentDiv.querySelectorAll('img')
+      console.log(`PDF Export: Found ${images.length} images`)
+      
+      const imagePromises = Array.from(images).map(img => {
         if (img.complete) return Promise.resolve()
         return new Promise(resolve => {
-          img.onload = resolve
-          img.onerror = resolve
+          const timeout = setTimeout(() => resolve('timeout'), 5000) // 5 second timeout
+          img.onload = () => {
+            clearTimeout(timeout)
+            resolve('loaded')
+          }
+          img.onerror = () => {
+            clearTimeout(timeout)
+            resolve('error')
+          }
         })
-      }))
+      })
+      
+      await Promise.all(imagePromises)
+      console.log('PDF Export: Images loaded')
 
-      setExportProgress(40)
+      setExportProgress(50)
 
       // Capture the content as canvas with better options
+      console.log('PDF Export: Starting html2canvas...')
       const canvas = await html2canvas(contentDiv as HTMLElement, {
-        scale: 2,
+        scale: 1.5, // Reduced scale for better performance
         useCORS: true,
         allowTaint: true,
         backgroundColor: '#ffffff',
-        logging: false,
-        height: contentDiv.scrollHeight,
-        windowHeight: contentDiv.scrollHeight,
+        logging: true, // Enable logging for debugging
+        height: Math.min(contentDiv.scrollHeight, 10000), // Limit height to prevent memory issues
+        windowHeight: Math.min(contentDiv.scrollHeight, 10000),
         onclone: (clonedDoc) => {
+          console.log('PDF Export: Cloning document...')
           // Ensure all SVGs are visible in the clone
-          const svgs = clonedDoc.querySelectorAll('svg')
-          svgs.forEach(svg => {
+          const clonedSvgs = clonedDoc.querySelectorAll('svg')
+          clonedSvgs.forEach((svg, index) => {
             svg.style.display = 'block'
             svg.style.visibility = 'visible'
+            svg.style.opacity = '1'
+            console.log(`PDF Export: Processing SVG ${index}`, {
+              width: svg.getAttribute('width'),
+              height: svg.getAttribute('height'),
+              viewBox: svg.getAttribute('viewBox')
+            })
           })
         }
       })
 
+      console.log('PDF Export: Canvas created', { 
+        width: canvas.width, 
+        height: canvas.height 
+      })
       setExportProgress(70)
 
       // Create PDF with proper sizing
-      const imgData = canvas.toDataURL('image/png', 1.0)
+      const imgData = canvas.toDataURL('image/png', 0.9) // Slightly reduced quality for smaller file
       const pdf = new jsPDF('p', 'mm', 'a4')
       
       const pageWidth = 210 // A4 width in mm
       const pageHeight = 297 // A4 height in mm
-      const margin = 10
+      const margin = 15
       const imgWidth = pageWidth - (margin * 2)
       const imgHeight = (canvas.height * imgWidth) / canvas.width
 
+      console.log('PDF Export: Adding image to PDF', {
+        imgWidth,
+        imgHeight,
+        pageHeight: pageHeight - (margin * 2)
+      })
+
       // If content is taller than one page, split it
       if (imgHeight > pageHeight - (margin * 2)) {
-        const pageRatio = (pageHeight - (margin * 2)) / imgHeight
+        console.log('PDF Export: Content spans multiple pages')
         const scaledHeight = pageHeight - (margin * 2)
         pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, scaledHeight)
         
-        // Add additional pages if needed
-        let remainingHeight = imgHeight - scaledHeight
-        let yOffset = scaledHeight
+        // Add additional pages if needed (simplified approach)
+        let yPosition = scaledHeight
+        const totalPages = Math.ceil(imgHeight / scaledHeight)
         
-        while (remainingHeight > 0) {
+        for (let page = 1; page < totalPages; page++) {
           pdf.addPage()
-          const nextPageHeight = Math.min(remainingHeight, pageHeight - (margin * 2))
-          pdf.addImage(imgData, 'PNG', margin, margin - yOffset, imgWidth, imgHeight)
-          remainingHeight -= nextPageHeight
-          yOffset += nextPageHeight
+          const remainingHeight = imgHeight - yPosition
+          const pageContentHeight = Math.min(remainingHeight, scaledHeight)
+          pdf.addImage(imgData, 'PNG', margin, margin - yPosition, imgWidth, imgHeight)
+          yPosition += pageContentHeight
         }
       } else {
         pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, imgHeight)
@@ -103,6 +152,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
       setExportProgress(90)
 
       // Download
+      console.log('PDF Export: Saving file...')
       pdf.save(`${baseName}.pdf`)
       setExportProgress(100)
       toast.success(`PDF exported successfully: ${baseName}.pdf`)
@@ -110,7 +160,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
       setTimeout(() => {
         setIsExporting(false)
         setExportProgress(0)
-      }, 1000)
+      }, 1500)
 
     } catch (error) {
       console.error('PDF export error:', error)
@@ -119,11 +169,12 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         stack: error instanceof Error ? error.stack : undefined,
         previewExists: !!previewRef.current,
         contentDivExists: !!(previewRef.current?.querySelector('[class*="overflow-auto"]')),
+        svgCount: previewRef.current?.querySelectorAll('svg').length || 0,
       })
       setExportError(`PDF Export Failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
       setIsExporting(false)
       setExportProgress(0)
-      toast.error('PDF export failed')
+      toast.error('PDF export failed - check console for details')
     }
   }
 
@@ -317,6 +368,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
       setExportProgress(95)
 
       // Download HTML file
+      console.log('HTML Export: Creating download...')
       const blob = new Blob([completeHTML], { type: 'text/html;charset=utf-8' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
@@ -324,9 +376,27 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
       a.download = `${baseName}.html`
       a.style.display = 'none'
       document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      URL.revokeObjectURL(url)
+      
+      // Force the download
+      try {
+        a.click()
+        console.log('HTML Export: Download triggered')
+      } catch (clickError) {
+        console.error('Click failed, trying alternative method:', clickError)
+        // Alternative method for some browsers
+        const event = new MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          view: window
+        })
+        a.dispatchEvent(event)
+      }
+      
+      // Clean up after a short delay
+      setTimeout(() => {
+        document.body.removeChild(a)
+        URL.revokeObjectURL(url)
+      }, 100)
 
       setExportProgress(100)
       toast.success(`HTML exported successfully: ${baseName}.html`)
