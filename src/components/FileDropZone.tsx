@@ -1,4 +1,4 @@
-import { Upload, FileText } from "@phosphor-icons/react"
+import { FileText } from "@phosphor-icons/react"
 import { cn } from "@/lib/utils"
 import { Card } from "@/components/ui/card"
 
@@ -46,19 +46,12 @@ export function FileDropZone({ onFileSelect, isDragOver, onDragOver, onDragLeave
       onClick={() => document.getElementById('file-input')?.click()}
     >
       <div className="flex flex-col items-center justify-center gap-4 p-12 text-center">
-        <div className="relative">
-          <Upload 
-            size={48} 
+        <div className="w-16 h-16 bg-primary/10 rounded-full flex items-center justify-center">
+          <FileText 
+            size={32} 
             className={cn(
               "transition-all duration-200",
-              isDragOver ? "text-primary scale-110" : "text-muted-foreground group-hover:text-primary"
-            )} 
-          />
-          <FileText 
-            size={24} 
-            className={cn(
-              "absolute -bottom-1 -right-1 transition-all duration-200",
-              isDragOver ? "text-primary" : "text-muted-foreground group-hover:text-primary"
+              isDragOver ? "text-primary scale-110" : "text-primary group-hover:scale-110"
             )} 
           />
         </div>
