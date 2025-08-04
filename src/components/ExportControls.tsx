@@ -17,22 +17,28 @@ interface ExportControlsProps {
 }
 
 export function ExportControls({ content, fileName, previewRef }: ExportControlsProps) {
-  const [isExporting, setIsExporting] = useState(false)
-  const [exportProgress, setExportProgress] = useState(0)
+  const [pdfExporting, setPdfExporting] = useState(false)
+  const [htmlExporting, setHtmlExporting] = useState(false)
+  const [copyExporting, setCopyExporting] = useState(false)
+  const [pdfProgress, setPdfProgress] = useState(0)
+  const [htmlProgress, setHtmlProgress] = useState(0)
+  const [copyProgress, setCopyProgress] = useState(0)
   const [exportError, setExportError] = useState<string | null>(null)
+  
+  const isAnyExporting = pdfExporting || htmlExporting || copyExporting
 
   const baseName = fileName.replace('.md', '')
 
   const exportToPDF = async () => {
     if (!previewRef.current) return
 
-    setIsExporting(true)
-    setExportProgress(0)
+    setPdfExporting(true)
+    setPdfProgress(0)
     setExportError(null)
 
     try {
       console.log('PDF Export: Starting...')
-      setExportProgress(10)
+      setPdfProgress(10)
 
       // Find the actual content div inside the preview and prepare it for capture
       const contentDiv = previewRef.current.querySelector('[class*="overflow-auto"]') || previewRef.current
@@ -59,7 +65,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
       // Wait for layout to settle after style changes
       await new Promise(resolve => setTimeout(resolve, 100))
       
-      setExportProgress(20)
+      setPdfProgress(20)
 
       // Wait for SVGs to be ready with timeout
       const svgs = contentDiv.querySelectorAll('svg')
@@ -70,7 +76,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         await new Promise(resolve => setTimeout(resolve, 500))
       }
 
-      setExportProgress(30)
+      setPdfProgress(30)
 
       // Wait for images to load with timeout protection
       const images = contentDiv.querySelectorAll('img')
@@ -94,7 +100,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
       await Promise.all(imagePromises)
       console.log('PDF Export: Images loaded')
 
-      setExportProgress(50)
+      setPdfProgress(50)
 
       // Capture the content as canvas with better options
       console.log('PDF Export: Starting html2canvas...')
@@ -140,7 +146,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         width: canvas.width, 
         height: canvas.height 
       })
-      setExportProgress(70)
+      setPdfProgress(70)
 
       // Create PDF with proper sizing and positioning
       const imgData = canvas.toDataURL('image/png', 0.9) // Slightly reduced quality for smaller file
@@ -181,12 +187,12 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, imgHeight)
       }
       
-      setExportProgress(90)
+      setPdfProgress(90)
 
       // Download
       console.log('PDF Export: Saving file...')
       pdf.save(`${baseName}.pdf`)
-      setExportProgress(100)
+      setPdfProgress(100)
       toast.success(`PDF exported successfully: ${baseName}.pdf`)
 
       // Restore original styles
@@ -195,8 +201,8 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
       contentDiv.style.height = originalHeight
 
       setTimeout(() => {
-        setIsExporting(false)
-        setExportProgress(0)
+        setPdfExporting(false)
+        setPdfProgress(0)
       }, 1500)
 
     } catch (error) {
@@ -218,19 +224,19 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
       }
       
       setExportError(`PDF Export Failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
-      setIsExporting(false)
-      setExportProgress(0)
+      setPdfExporting(false)
+      setPdfProgress(0)
       toast.error('PDF export failed - check console for details')
     }
   }
 
   const exportToHTML = async () => {
-    setIsExporting(true)
-    setExportProgress(0)
+    setHtmlExporting(true)
+    setHtmlProgress(0)
     setExportError(null)
 
     try {
-      setExportProgress(20)
+      setHtmlProgress(20)
 
       // Process mermaid diagrams to base64 images
       const mermaidBlocks: { placeholder: string; code: string; imageData?: string }[] = []
@@ -246,7 +252,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         processedContent = processedContent.replace(match[0], placeholder)
       }
 
-      setExportProgress(40)
+      setHtmlProgress(40)
 
       // Convert diagrams to images by finding them in the DOM
       if (previewRef.current && mermaidBlocks.length > 0) {
@@ -290,7 +296,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         }
       }
 
-      setExportProgress(70)
+      setHtmlProgress(70)
 
       // Replace placeholders with images or fallback code blocks
       for (const block of mermaidBlocks) {
@@ -308,12 +314,12 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         }
       }
 
-      setExportProgress(85)
+      setHtmlProgress(85)
 
       // Convert markdown to HTML
       const htmlContent = marked(processedContent)
 
-      setExportProgress(90)
+      setHtmlProgress(90)
 
       // Create complete HTML document
       const completeHTML = `<!DOCTYPE html>
@@ -411,7 +417,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
 </body>
 </html>`
 
-      setExportProgress(95)
+      setHtmlProgress(95)
 
       // Download HTML file
       console.log('HTML Export: Creating download...')
@@ -444,12 +450,12 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         URL.revokeObjectURL(url)
       }, 100)
 
-      setExportProgress(100)
+      setHtmlProgress(100)
       toast.success(`HTML exported successfully: ${baseName}.html`)
 
       setTimeout(() => {
-        setIsExporting(false)
-        setExportProgress(0)
+        setHtmlExporting(false)
+        setHtmlProgress(0)
       }, 1000)
 
     } catch (error) {
@@ -461,19 +467,19 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         contentLength: content.length,
       })
       setExportError(`HTML Export Failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
-      setIsExporting(false)
-      setExportProgress(0)
+      setHtmlExporting(false)
+      setHtmlProgress(0)
       toast.error('HTML export failed')
     }
   }
 
   const copyHTMLToClipboard = async () => {
-    setIsExporting(true)
-    setExportProgress(0)
+    setCopyExporting(true)
+    setCopyProgress(0)
     setExportError(null)
 
     try {
-      setExportProgress(20)
+      setCopyProgress(20)
 
       // Process mermaid diagrams to base64 images (same logic as exportToHTML)
       const mermaidBlocks: { placeholder: string; code: string; imageData?: string }[] = []
@@ -489,7 +495,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         processedContent = processedContent.replace(match[0], placeholder)
       }
 
-      setExportProgress(40)
+      setCopyProgress(40)
 
       // Convert diagrams to images by finding them in the DOM
       if (previewRef.current && mermaidBlocks.length > 0) {
@@ -533,7 +539,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         }
       }
 
-      setExportProgress(70)
+      setCopyProgress(70)
 
       // Replace placeholders with images or fallback code blocks
       for (const block of mermaidBlocks) {
@@ -551,12 +557,12 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         }
       }
 
-      setExportProgress(85)
+      setCopyProgress(85)
 
       // Convert markdown to HTML
       const htmlContent = marked(processedContent)
 
-      setExportProgress(90)
+      setCopyProgress(90)
 
       // Create styled HTML content for clipboard (more compact than full document)
       const styledHTML = `<div style="font-family: 'Inter', system-ui, -apple-system, sans-serif; line-height: 1.6; color: #1a1a1a; background: #ffffff;">
@@ -582,17 +588,17 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         ${htmlContent}
       </div>`
 
-      setExportProgress(95)
+      setCopyProgress(95)
 
       // Copy to clipboard
       await navigator.clipboard.writeText(styledHTML)
 
-      setExportProgress(100)
+      setCopyProgress(100)
       toast.success('HTML copied to clipboard!')
 
       setTimeout(() => {
-        setIsExporting(false)
-        setExportProgress(0)
+        setCopyExporting(false)
+        setCopyProgress(0)
       }, 1000)
 
     } catch (error) {
@@ -604,8 +610,8 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         contentLength: content.length,
       })
       setExportError(`Copy HTML Failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
-      setIsExporting(false)
-      setExportProgress(0)
+      setCopyExporting(false)
+      setCopyProgress(0)
       toast.error('Failed to copy HTML to clipboard')
     }
   }
@@ -672,13 +678,28 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
           </Alert>
         )}
 
-        {isExporting && (
+        {(pdfExporting || htmlExporting || copyExporting) && (
           <div className="space-y-2">
             <div className="flex items-center justify-between text-sm">
-              <span>Exporting...</span>
-              <span>{exportProgress}%</span>
+              <span>
+                {pdfExporting && 'Exporting PDF...'}
+                {htmlExporting && 'Exporting HTML...'}
+                {copyExporting && 'Copying HTML...'}
+              </span>
+              <span>
+                {pdfExporting && `${pdfProgress}%`}
+                {htmlExporting && `${htmlProgress}%`}
+                {copyExporting && `${copyProgress}%`}
+              </span>
             </div>
-            <Progress value={exportProgress} className="w-full" />
+            <Progress 
+              value={
+                pdfExporting ? pdfProgress :
+                htmlExporting ? htmlProgress :
+                copyExporting ? copyProgress : 0
+              } 
+              className="w-full" 
+            />
           </div>
         )}
 
@@ -686,7 +707,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
           <div>
             <Button
               onClick={exportToPDF}
-              disabled={isExporting}
+              disabled={isAnyExporting}
               className="w-full justify-start gap-2"
               size="lg"
             >
@@ -701,7 +722,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
           <div>
             <Button
               onClick={exportToHTML}
-              disabled={isExporting}
+              disabled={isAnyExporting}
               variant="outline"
               className="w-full justify-start gap-2"
               size="lg"
@@ -717,7 +738,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
           <div>
             <Button
               onClick={copyHTMLToClipboard}
-              disabled={isExporting}
+              disabled={isAnyExporting}
               variant="outline"
               className="w-full justify-start gap-2"
               size="lg"
