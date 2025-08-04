@@ -198,6 +198,29 @@ export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
             color: hsl(var(--primary));
             opacity: 0.8;
           }
+          
+          /* High-quality diagram rendering styles */
+          .diagram-container svg {
+            image-rendering: -webkit-optimize-contrast;
+            image-rendering: crisp-edges;
+            image-rendering: pixelated;
+            shape-rendering: geometricPrecision;
+            text-rendering: optimizeLegibility;
+          }
+          
+          .diagram-container svg text {
+            font-family: 'Inter', system-ui, sans-serif !important;
+            font-weight: 500;
+            text-rendering: optimizeLegibility;
+          }
+          
+          .diagram-container svg path,
+          .diagram-container svg line,
+          .diagram-container svg polyline,
+          .diagram-container svg polygon {
+            shape-rendering: geometricPrecision;
+            vector-effect: non-scaling-stroke;
+          }
         `}</style>
         
         {renderedContent}
