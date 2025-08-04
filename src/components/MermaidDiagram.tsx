@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react"
-import mermaid from "mermaid"
 import { AlertCircle } from "@phosphor-icons/react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 
@@ -8,39 +7,55 @@ interface MermaidDiagramProps {
   id: string
 }
 
-// Initialize mermaid once when the module loads
-let mermaidInitialized = false
+// Load Mermaid dynamically
+const loadMermaid = async () => {
+  if (window.mermaid) {
+    return window.mermaid
+  }
+  
+  // Dynamically import mermaid
+  const mermaidModule = await import('mermaid')
+  const mermaid = mermaidModule.default
+  
+  // Store globally for reuse
+  window.mermaid = mermaid
+  
+  // Initialize with our config
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: 'default',
+    securityLevel: 'loose',
+    fontFamily: 'Inter, system-ui, sans-serif',
+    themeVariables: {
+      primaryColor: '#3b82f6',
+      primaryTextColor: '#1e293b',
+      primaryBorderColor: '#e2e8f0',
+      lineColor: '#64748b',
+      secondaryColor: '#f1f5f9',
+      tertiaryColor: '#f8fafc'
+    },
+    flowchart: {
+      useMaxWidth: true,
+      htmlLabels: true,
+      curve: 'basis'
+    },
+    sequence: {
+      useMaxWidth: true,
+      diagramMarginX: 50,
+      diagramMarginY: 10
+    },
+    gantt: {
+      useMaxWidth: true
+    }
+  })
+  
+  return mermaid
+}
 
-const initializeMermaid = async () => {
-  if (!mermaidInitialized) {
-    mermaid.initialize({
-      startOnLoad: false,
-      theme: 'default',
-      securityLevel: 'loose',
-      fontFamily: 'Inter, system-ui, sans-serif',
-      themeVariables: {
-        primaryColor: '#3b82f6',
-        primaryTextColor: '#1e293b',
-        primaryBorderColor: '#e2e8f0',
-        lineColor: '#64748b',
-        secondaryColor: '#f1f5f9',
-        tertiaryColor: '#f8fafc'
-      },
-      flowchart: {
-        useMaxWidth: true,
-        htmlLabels: true,
-        curve: 'basis'
-      },
-      sequence: {
-        useMaxWidth: true,
-        diagramMarginX: 50,
-        diagramMarginY: 10
-      },
-      gantt: {
-        useMaxWidth: true
-      }
-    })
-    mermaidInitialized = true
+// Add type declaration for window.mermaid
+declare global {
+  interface Window {
+    mermaid?: any
   }
 }
 
@@ -61,18 +76,18 @@ export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
       setError(null)
       
       try {
-        // Initialize mermaid
-        await initializeMermaid()
+        // Load mermaid dynamically
+        const mermaid = await loadMermaid()
 
         // Clear previous content
         elementRef.current.innerHTML = ''
         
         // Create a unique ID for this render
-        const renderId = `mermaid-${id}-${Date.now()}`
+        const renderId = `mermaid-${id}-${Date.now()}-${Math.random().toString(36)}`
         
         // Clean the code - remove any extra whitespace
         const cleanCode = code.trim()
-        console.log('MermaidDiagram: Rendering diagram', { id, renderId, code: cleanCode.substring(0, 100) })
+        console.log('MermaidDiagram: Rendering diagram', { id, renderId, codeLength: cleanCode.length, code: cleanCode.substring(0, 100) })
         
         // Render the diagram
         const { svg } = await mermaid.render(renderId, cleanCode)
@@ -101,8 +116,8 @@ export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
       }
     }
 
-    // Use a shorter delay for quicker testing
-    const timer = setTimeout(renderDiagram, 100)
+    // Use a delay to ensure DOM is ready
+    const timer = setTimeout(renderDiagram, 200)
     return () => clearTimeout(timer)
   }, [code, id])
 

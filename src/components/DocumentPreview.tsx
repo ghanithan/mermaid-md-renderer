@@ -1,3 +1,4 @@
+import React, { useState, useEffect } from "react"
 import { marked } from "marked"
 import { MermaidDiagram } from "./MermaidDiagram"
 import { Card } from "@/components/ui/card"
@@ -8,97 +9,106 @@ interface DocumentPreviewProps {
 }
 
 export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
-  // Extract mermaid blocks and replace with placeholders
-  const mermaidBlocks: { id: string; code: string }[] = []
-  let processedContent = content
-
-  // More flexible regex pattern - handles various cases
-  const mermaidRegex = /```mermaid\n([\s\S]*?)\n```/g
-  let match
-  let index = 0
+  const [renderedContent, setRenderedContent] = useState<React.ReactNode[]>([])
   
-  console.log('DocumentPreview: Processing content', { 
-    contentLength: content.length, 
-    contentSample: content.substring(0, 300).replace(/\n/g, '\\n')
-  })
-  
-  while ((match = mermaidRegex.exec(content)) !== null) {
-    const id = `diagram-${index++}`
-    const code = match[1].trim()
-    
-    console.log('DocumentPreview: Found mermaid block', { 
-      id, 
-      codeLength: code.length, 
-      codeSample: code.substring(0, 50).replace(/\n/g, '\\n'),
-      fullMatch: match[0].substring(0, 100).replace(/\n/g, '\\n')
-    })
-    
-    if (code) {
-      mermaidBlocks.push({ id, code })
-      // Replace with a placeholder that we'll process later
-      processedContent = processedContent.replace(match[0], `__MERMAID_PLACEHOLDER_${id}__`)
-    }
-  }
-  
-  console.log('DocumentPreview: Found mermaid blocks', { 
-    count: mermaidBlocks.length, 
-    processedContentSample: processedContent.substring(0, 300).replace(/\n/g, '\\n')
-  })
+  useEffect(() => {
+    const processContent = () => {
+      // Extract mermaid blocks and replace with placeholders
+      const mermaidBlocks: { id: string; code: string }[] = []
+      let processedContent = content
+      
+      // Reset rendered content
+      setRenderedContent([])
 
-  // Configure marked for better rendering
-  marked.setOptions({
-    breaks: true,
-    gfm: true
-  })
-
-  // Convert markdown to HTML
-  const htmlContent = marked(processedContent)
-
-  // Split content by mermaid placeholders and render accordingly
-  const renderContent = () => {
-    const parts = htmlContent.split(/__MERMAID_PLACEHOLDER_([^_]+)__/)
-    const elements: React.ReactNode[] = []
-    
-    console.log('DocumentPreview: Rendering content', { 
-      htmlContentLength: htmlContent.length,
-      partsCount: parts.length,
-      htmlSample: htmlContent.substring(0, 200).replace(/\n/g, '\\n')
-    })
-
-    for (let i = 0; i < parts.length; i++) {
-      if (i % 2 === 0) {
-        // Regular HTML content
-        if (parts[i].trim()) {
-          console.log(`DocumentPreview: Adding HTML part ${i}, length: ${parts[i].length}`)
-          elements.push(
-            <div
-              key={`html-${i}`}
-              className="prose prose-slate max-w-none"
-              dangerouslySetInnerHTML={{ __html: parts[i] }}
-            />
-          )
-        }
-      } else {
-        // Mermaid diagram placeholder
-        const diagramId = parts[i]
-        const diagram = mermaidBlocks.find(block => block.id === diagramId)
-        console.log(`DocumentPreview: Processing placeholder ${i}`, { diagramId, found: !!diagram })
-        if (diagram) {
-          console.log(`DocumentPreview: Adding Mermaid diagram ${diagramId}`)
-          elements.push(
-            <MermaidDiagram
-              key={`mermaid-${i}`}
-              code={diagram.code}
-              id={diagram.id}
-            />
-          )
+      // More flexible regex pattern - handles various cases
+      const mermaidRegex = /```mermaid\s*\n([\s\S]*?)\n```/gi
+      let match
+      let index = 0
+      
+      console.log('DocumentPreview: Processing content', { 
+        contentLength: content.length, 
+        contentSample: content.substring(0, 300).replace(/\n/g, '\\n')
+      })
+      
+      while ((match = mermaidRegex.exec(content)) !== null) {
+        const id = `diagram-${Date.now()}-${index++}`
+        const code = match[1].trim()
+        
+        console.log('DocumentPreview: Found mermaid block', { 
+          id, 
+          codeLength: code.length, 
+          codeSample: code.substring(0, 50).replace(/\n/g, '\\n'),
+          fullMatch: match[0].substring(0, 100).replace(/\n/g, '\\n')
+        })
+        
+        if (code) {
+          mermaidBlocks.push({ id, code })
+          // Replace with a placeholder that we'll process later
+          processedContent = processedContent.replace(match[0], `__MERMAID_PLACEHOLDER_${id}__`)
         }
       }
+      
+      console.log('DocumentPreview: Found mermaid blocks', { 
+        count: mermaidBlocks.length, 
+        processedContentSample: processedContent.substring(0, 300).replace(/\n/g, '\\n')
+      })
+
+      // Configure marked for better rendering
+      marked.setOptions({
+        breaks: true,
+        gfm: true
+      })
+
+      // Convert markdown to HTML
+      const htmlContent = marked(processedContent)
+
+      // Split content by mermaid placeholders and render accordingly
+      const parts = htmlContent.split(/__MERMAID_PLACEHOLDER_([^_]+)__/)
+      const elements: React.ReactNode[] = []
+      
+      console.log('DocumentPreview: Rendering content', { 
+        htmlContentLength: htmlContent.length,
+        partsCount: parts.length,
+        htmlSample: htmlContent.substring(0, 200).replace(/\n/g, '\\n')
+      })
+
+      for (let i = 0; i < parts.length; i++) {
+        if (i % 2 === 0) {
+          // Regular HTML content
+          if (parts[i].trim()) {
+            console.log(`DocumentPreview: Adding HTML part ${i}, length: ${parts[i].length}`)
+            elements.push(
+              <div
+                key={`html-${i}-${Date.now()}`}
+                className="prose prose-slate max-w-none"
+                dangerouslySetInnerHTML={{ __html: parts[i] }}
+              />
+            )
+          }
+        } else {
+          // Mermaid diagram placeholder
+          const diagramId = parts[i]
+          const diagram = mermaidBlocks.find(block => block.id === diagramId)
+          console.log(`DocumentPreview: Processing placeholder ${i}`, { diagramId, found: !!diagram })
+          if (diagram) {
+            console.log(`DocumentPreview: Adding Mermaid diagram ${diagramId}`)
+            elements.push(
+              <MermaidDiagram
+                key={`mermaid-${diagram.id}`}
+                code={diagram.code}
+                id={diagram.id}
+              />
+            )
+          }
+        }
+      }
+      
+      console.log('DocumentPreview: Final elements count', elements.length)
+      setRenderedContent(elements)
     }
     
-    console.log('DocumentPreview: Final elements count', elements.length)
-    return elements
-  }
+    processContent()
+  }, [content, fileName])
 
   return (
     <Card className="h-full">
@@ -189,7 +199,7 @@ export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
           }
         `}</style>
         
-        {renderContent()}
+        {renderedContent}
       </div>
     </Card>
   )
