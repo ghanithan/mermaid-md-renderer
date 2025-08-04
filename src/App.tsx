@@ -80,11 +80,11 @@ function App() {
               <div className="flex items-center justify-center gap-3 mb-4">
                 <FileText size={32} className="text-primary" />
                 <h1 className="text-3xl font-bold text-foreground">
-                  Notion Document Renderer
+                  Mermaid MD Renderer
                 </h1>
               </div>
               <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-                Transform your Notion Markdown files with Mermaid diagrams into beautiful, 
+                Transform your Markdown files with Mermaid diagrams into beautiful, 
                 export-ready documents for PDF and Google Docs integration.
               </p>
             </div>
@@ -136,7 +136,7 @@ function App() {
                 </div>
                 <h3 className="font-semibold mb-2">Markdown Support</h3>
                 <p className="text-sm text-muted-foreground">
-                  Full Notion Markdown compatibility with headers, lists, tables, and formatting
+                  Full Markdown compatibility with headers, lists, tables, and formatting
                 </p>
               </div>
               
@@ -182,7 +182,7 @@ function App() {
           <div className="flex items-center gap-3">
             <FileText size={24} className="text-primary" />
             <h1 className="text-xl font-semibold text-foreground">
-              Notion Document Renderer
+              Mermaid MD Renderer
             </h1>
           </div>
           <Button
