@@ -1,26 +1,19 @@
 import { useEffect, useRef, useState } from "react"
 import { AlertCircle } from "@phosphor-icons/react"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import mermaid from 'mermaid'
 
 interface MermaidDiagramProps {
   code: string
   id: string
 }
 
-// Load Mermaid dynamically
-const loadMermaid = async () => {
-  if (window.mermaid) {
-    return window.mermaid
-  }
+// Initialize Mermaid once
+let mermaidInitialized = false
+
+const initializeMermaid = () => {
+  if (mermaidInitialized) return
   
-  // Dynamically import mermaid
-  const mermaidModule = await import('mermaid')
-  const mermaid = mermaidModule.default
-  
-  // Store globally for reuse
-  window.mermaid = mermaid
-  
-  // Initialize with our config
   mermaid.initialize({
     startOnLoad: false,
     theme: 'default',
@@ -49,14 +42,7 @@ const loadMermaid = async () => {
     }
   })
   
-  return mermaid
-}
-
-// Add type declaration for window.mermaid
-declare global {
-  interface Window {
-    mermaid?: any
-  }
+  mermaidInitialized = true
 }
 
 export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
@@ -76,14 +62,14 @@ export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
       setError(null)
       
       try {
-        // Load mermaid dynamically
-        const mermaid = await loadMermaid()
+        // Initialize mermaid if not done yet
+        initializeMermaid()
 
         // Clear previous content
         elementRef.current.innerHTML = ''
         
         // Create a unique ID for this render
-        const renderId = `mermaid-${id}-${Date.now()}-${Math.random().toString(36)}`
+        const renderId = `mermaid-${id}-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
         
         // Clean the code - remove any extra whitespace
         const cleanCode = code.trim()
@@ -117,7 +103,7 @@ export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
     }
 
     // Use a delay to ensure DOM is ready
-    const timer = setTimeout(renderDiagram, 200)
+    const timer = setTimeout(renderDiagram, 100)
     return () => clearTimeout(timer)
   }, [code, id])
 
