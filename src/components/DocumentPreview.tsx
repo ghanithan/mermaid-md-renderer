@@ -44,7 +44,7 @@ export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
         if (code) {
           mermaidBlocks.push({ id, code })
           // Replace with a placeholder that we'll process later
-          processedContent = processedContent.replace(match[0], `__MERMAID_PLACEHOLDER_${id}__`)
+          processedContent = processedContent.replace(match[0], `MERMAID_PLACEHOLDER_${id}`)
         }
       }
       
@@ -63,7 +63,7 @@ export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
       const htmlContent = marked(processedContent)
 
       // Split content by mermaid placeholders and render accordingly
-      const parts = htmlContent.split(/__MERMAID_PLACEHOLDER_([^_]+)__/)
+      const parts = htmlContent.split(/(MERMAID_PLACEHOLDER_[^<>\s]+)/)
       const elements: React.ReactNode[] = []
       
       console.log('DocumentPreview: Rendering content', { 
@@ -87,9 +87,10 @@ export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
           }
         } else {
           // Mermaid diagram placeholder
-          const diagramId = parts[i]
+          const placeholder = parts[i]
+          const diagramId = placeholder.replace('MERMAID_PLACEHOLDER_', '')
           const diagram = mermaidBlocks.find(block => block.id === diagramId)
-          console.log(`DocumentPreview: Processing placeholder ${i}`, { diagramId, found: !!diagram })
+          console.log(`DocumentPreview: Processing placeholder ${i}`, { placeholder, diagramId, found: !!diagram })
           if (diagram) {
             console.log(`DocumentPreview: Adding Mermaid diagram ${diagramId}`)
             elements.push(
