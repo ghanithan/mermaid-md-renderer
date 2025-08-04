@@ -1,0 +1,167 @@
+import { marked } from "marked"
+import { MermaidDiagram } from "./MermaidDiagram"
+import { Card } from "@/components/ui/card"
+
+interface DocumentPreviewProps {
+  content: string
+  fileName: string
+}
+
+export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
+  // Extract mermaid blocks and replace with placeholders
+  const mermaidBlocks: { id: string; code: string }[] = []
+  let processedContent = content
+
+  // Find all mermaid code blocks
+  const mermaidRegex = /```mermaid\n([\s\S]*?)\n```/g
+  let match
+  let index = 0
+
+  while ((match = mermaidRegex.exec(content)) !== null) {
+    const id = `diagram-${index++}`
+    const code = match[1].trim()
+    mermaidBlocks.push({ id, code })
+    
+    // Replace with a placeholder that we'll process later
+    processedContent = processedContent.replace(match[0], `__MERMAID_PLACEHOLDER_${id}__`)
+  }
+
+  // Configure marked for better rendering
+  marked.setOptions({
+    breaks: true,
+    gfm: true
+  })
+
+  // Convert markdown to HTML
+  const htmlContent = marked(processedContent)
+
+  // Split content by mermaid placeholders and render accordingly
+  const renderContent = () => {
+    const parts = htmlContent.split(/__MERMAID_PLACEHOLDER_([^_]+)__/)
+    const elements: React.ReactNode[] = []
+
+    for (let i = 0; i < parts.length; i++) {
+      if (i % 2 === 0) {
+        // Regular HTML content
+        if (parts[i].trim()) {
+          elements.push(
+            <div
+              key={`html-${i}`}
+              className="prose prose-slate max-w-none"
+              dangerouslySetInnerHTML={{ __html: parts[i] }}
+            />
+          )
+        }
+      } else {
+        // Mermaid diagram placeholder
+        const diagramId = parts[i]
+        const diagram = mermaidBlocks.find(block => block.id === diagramId)
+        if (diagram) {
+          elements.push(
+            <MermaidDiagram
+              key={`mermaid-${i}`}
+              code={diagram.code}
+              id={diagram.id}
+            />
+          )
+        }
+      }
+    }
+
+    return elements
+  }
+
+  return (
+    <Card className="h-full">
+      <div className="border-b bg-muted/30 px-6 py-4">
+        <h2 className="text-lg font-semibold text-foreground">Document Preview</h2>
+        <p className="text-sm text-muted-foreground">{fileName}</p>
+      </div>
+      
+      <div className="p-6 overflow-auto max-h-[calc(100vh-200px)]">
+        <style jsx global>{`
+          .prose {
+            color: hsl(var(--foreground));
+          }
+          .prose h1, .prose h2, .prose h3, .prose h4, .prose h5, .prose h6 {
+            color: hsl(var(--foreground));
+            font-weight: 600;
+            margin-top: 2rem;
+            margin-bottom: 1rem;
+            line-height: 1.2;
+          }
+          .prose h1 {
+            font-size: 2rem;
+            border-bottom: 1px solid hsl(var(--border));
+            padding-bottom: 0.5rem;
+          }
+          .prose h2 {
+            font-size: 1.5rem;
+          }
+          .prose h3 {
+            font-size: 1.25rem;
+          }
+          .prose p {
+            margin-bottom: 1rem;
+            line-height: 1.6;
+          }
+          .prose ul, .prose ol {
+            margin: 1rem 0;
+            padding-left: 2rem;
+          }
+          .prose li {
+            margin: 0.25rem 0;
+          }
+          .prose blockquote {
+            border-left: 4px solid hsl(var(--primary));
+            padding-left: 1rem;
+            margin: 1.5rem 0;
+            font-style: italic;
+            color: hsl(var(--muted-foreground));
+          }
+          .prose code {
+            background: hsl(var(--muted));
+            padding: 0.125rem 0.25rem;
+            border-radius: 0.25rem;
+            font-size: 0.875rem;
+          }
+          .prose pre {
+            background: hsl(var(--muted));
+            padding: 1rem;
+            border-radius: 0.5rem;
+            overflow-x: auto;
+            margin: 1rem 0;
+          }
+          .prose pre code {
+            background: none;
+            padding: 0;
+          }
+          .prose table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1rem 0;
+          }
+          .prose th, .prose td {
+            border: 1px solid hsl(var(--border));
+            padding: 0.5rem;
+            text-align: left;
+          }
+          .prose th {
+            background: hsl(var(--muted));
+            font-weight: 600;
+          }
+          .prose a {
+            color: hsl(var(--primary));
+            text-decoration: underline;
+          }
+          .prose a:hover {
+            color: hsl(var(--primary));
+            opacity: 0.8;
+          }
+        `}</style>
+        
+        {renderContent()}
+      </div>
+    </Card>
+  )
+}
