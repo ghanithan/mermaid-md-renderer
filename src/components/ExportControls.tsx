@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { Separator } from "@/components/ui/separator"
 import { Alert, AlertDescription } from "@/components/ui/alert"
+import { toast } from "sonner"
 import html2canvas from "html2canvas"
 import jsPDF from "jspdf"
 import { marked } from "marked"
@@ -32,32 +33,79 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
     try {
       setExportProgress(20)
 
-      // Capture the preview as canvas
-      const canvas = await html2canvas(previewRef.current, {
+      // Find the actual content div inside the preview
+      const contentDiv = previewRef.current.querySelector('[class*="overflow-auto"]') || previewRef.current
+      
+      // Wait for all images to load
+      const images = contentDiv.querySelectorAll('img, svg')
+      await Promise.all(Array.from(images).map(img => {
+        if (img.complete) return Promise.resolve()
+        return new Promise(resolve => {
+          img.onload = resolve
+          img.onerror = resolve
+        })
+      }))
+
+      setExportProgress(40)
+
+      // Capture the content as canvas with better options
+      const canvas = await html2canvas(contentDiv as HTMLElement, {
         scale: 2,
         useCORS: true,
         allowTaint: true,
         backgroundColor: '#ffffff',
-        height: previewRef.current.scrollHeight,
-        windowHeight: previewRef.current.scrollHeight
+        logging: false,
+        height: contentDiv.scrollHeight,
+        windowHeight: contentDiv.scrollHeight,
+        onclone: (clonedDoc) => {
+          // Ensure all SVGs are visible in the clone
+          const svgs = clonedDoc.querySelectorAll('svg')
+          svgs.forEach(svg => {
+            svg.style.display = 'block'
+            svg.style.visibility = 'visible'
+          })
+        }
       })
 
-      setExportProgress(60)
+      setExportProgress(70)
 
-      // Create PDF
-      const imgData = canvas.toDataURL('image/png')
-      const pdf = new jsPDF()
+      // Create PDF with proper sizing
+      const imgData = canvas.toDataURL('image/png', 1.0)
+      const pdf = new jsPDF('p', 'mm', 'a4')
       
-      const imgWidth = 210 // A4 width in mm
+      const pageWidth = 210 // A4 width in mm
+      const pageHeight = 297 // A4 height in mm
+      const margin = 10
+      const imgWidth = pageWidth - (margin * 2)
       const imgHeight = (canvas.height * imgWidth) / canvas.width
-      
-      pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight)
+
+      // If content is taller than one page, split it
+      if (imgHeight > pageHeight - (margin * 2)) {
+        const pageRatio = (pageHeight - (margin * 2)) / imgHeight
+        const scaledHeight = pageHeight - (margin * 2)
+        pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, scaledHeight)
+        
+        // Add additional pages if needed
+        let remainingHeight = imgHeight - scaledHeight
+        let yOffset = scaledHeight
+        
+        while (remainingHeight > 0) {
+          pdf.addPage()
+          const nextPageHeight = Math.min(remainingHeight, pageHeight - (margin * 2))
+          pdf.addImage(imgData, 'PNG', margin, margin - yOffset, imgWidth, imgHeight)
+          remainingHeight -= nextPageHeight
+          yOffset += nextPageHeight
+        }
+      } else {
+        pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, imgHeight)
+      }
       
       setExportProgress(90)
 
       // Download
       pdf.save(`${baseName}.pdf`)
       setExportProgress(100)
+      toast.success(`PDF exported successfully: ${baseName}.pdf`)
 
       setTimeout(() => {
         setIsExporting(false)
@@ -66,9 +114,16 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
 
     } catch (error) {
       console.error('PDF export error:', error)
-      setExportError(error instanceof Error ? error.message : 'Failed to export PDF')
+      console.error('PDF error details:', {
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        previewExists: !!previewRef.current,
+        contentDivExists: !!(previewRef.current?.querySelector('[class*="overflow-auto"]')),
+      })
+      setExportError(`PDF Export Failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
       setIsExporting(false)
       setExportProgress(0)
+      toast.error('PDF export failed')
     }
   }
 
@@ -81,10 +136,10 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
       setExportProgress(20)
 
       // Process mermaid diagrams to base64 images
-      const mermaidBlocks: { placeholder: string; code: string }[] = []
+      const mermaidBlocks: { placeholder: string; code: string; imageData?: string }[] = []
       let processedContent = content
 
-      const mermaidRegex = /```mermaid\n([\s\S]*?)\n```/g
+      const mermaidRegex = /```mermaid\s*\n([\s\S]*?)\n```/gi
       let match
       let index = 0
 
@@ -96,50 +151,75 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
 
       setExportProgress(40)
 
-      // Convert diagrams to images
-      for (let i = 0; i < mermaidBlocks.length; i++) {
-        const block = mermaidBlocks[i]
-        try {
-          // Find the rendered diagram in the DOM by looking for mermaid SVGs
-          const diagramElements = document.querySelectorAll('[id*="mermaid-diagram-"]')
-          const diagramElement = diagramElements[i]?.querySelector('svg')
-          
-          if (diagramElement) {
-            const canvas = await html2canvas(diagramElement as HTMLElement, {
+      // Convert diagrams to images by finding them in the DOM
+      if (previewRef.current && mermaidBlocks.length > 0) {
+        const svgElements = previewRef.current.querySelectorAll('svg')
+        
+        for (let i = 0; i < Math.min(mermaidBlocks.length, svgElements.length); i++) {
+          try {
+            const svgElement = svgElements[i]
+            
+            // Create a temporary container for the SVG
+            const tempContainer = document.createElement('div')
+            tempContainer.style.position = 'absolute'
+            tempContainer.style.left = '-9999px'
+            tempContainer.style.background = 'white'
+            tempContainer.style.padding = '20px'
+            
+            // Clone the SVG
+            const clonedSvg = svgElement.cloneNode(true) as SVGElement
+            clonedSvg.style.background = 'white'
+            tempContainer.appendChild(clonedSvg)
+            document.body.appendChild(tempContainer)
+            
+            // Convert to canvas and then to base64
+            const canvas = await html2canvas(tempContainer, {
               backgroundColor: '#ffffff',
-              scale: 2
+              scale: 2,
+              logging: false,
+              useCORS: true
             })
-            const base64 = canvas.toDataURL('image/png')
-            processedContent = processedContent.replace(
-              block.placeholder,
-              `<img src="${base64}" alt="Mermaid Diagram" style="max-width: 100%; height: auto; display: block; margin: 1rem auto;" />`
-            )
-          } else {
-            // Fallback to code block if diagram not found
-            processedContent = processedContent.replace(
-              block.placeholder,
-              `<pre><code class="language-mermaid">${block.code}</code></pre>`
-            )
+            
+            const base64 = canvas.toDataURL('image/png', 1.0)
+            mermaidBlocks[i].imageData = base64
+            
+            // Clean up
+            document.body.removeChild(tempContainer)
+            
+          } catch (error) {
+            console.warn('Failed to convert diagram to image:', error)
+            // Keep the block without image data for fallback
           }
-        } catch (error) {
-          console.warn('Failed to convert diagram to image:', error)
-          processedContent = processedContent.replace(
-            block.placeholder,
-            `<pre><code class="language-mermaid">${block.code}</code></pre>`
-          )
         }
       }
 
       setExportProgress(70)
 
-      // Convert markdown to HTML
-      const htmlContent = marked(processedContent)
+      // Replace placeholders with images or fallback code blocks
+      for (const block of mermaidBlocks) {
+        if (block.imageData) {
+          processedContent = processedContent.replace(
+            block.placeholder,
+            `<div style="text-align: center; margin: 2rem 0;"><img src="${block.imageData}" alt="Mermaid Diagram" style="max-width: 100%; height: auto; border: 1px solid #e5e5e5; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);" /></div>`
+          )
+        } else {
+          // Fallback to code block
+          processedContent = processedContent.replace(
+            block.placeholder,
+            `\`\`\`mermaid\n${block.code}\n\`\`\``
+          )
+        }
+      }
 
       setExportProgress(85)
 
+      // Convert markdown to HTML
+      const htmlContent = marked(processedContent)
+
+      setExportProgress(90)
+
       // Create complete HTML document
-      const completeHTML = `
-<!DOCTYPE html>
+      const completeHTML = `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -153,6 +233,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
             margin: 0 auto;
             padding: 2rem;
             color: #1a1a1a;
+            background: #ffffff;
         }
         h1, h2, h3, h4, h5, h6 {
             font-weight: 600;
@@ -222,6 +303,10 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
             display: block;
             margin: 1rem auto;
         }
+        @media print {
+            body { margin: 0; padding: 1rem; }
+            img { break-inside: avoid; }
+        }
     </style>
 </head>
 <body>
@@ -232,15 +317,19 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
       setExportProgress(95)
 
       // Download HTML file
-      const blob = new Blob([completeHTML], { type: 'text/html' })
+      const blob = new Blob([completeHTML], { type: 'text/html;charset=utf-8' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
       a.download = `${baseName}.html`
+      a.style.display = 'none'
+      document.body.appendChild(a)
       a.click()
+      document.body.removeChild(a)
       URL.revokeObjectURL(url)
 
       setExportProgress(100)
+      toast.success(`HTML exported successfully: ${baseName}.html`)
 
       setTimeout(() => {
         setIsExporting(false)
@@ -249,20 +338,63 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
 
     } catch (error) {
       console.error('HTML export error:', error)
-      setExportError(error instanceof Error ? error.message : 'Failed to export HTML')
+      console.error('HTML error details:', {
+        message: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
+        previewExists: !!previewRef.current,
+        contentLength: content.length,
+      })
+      setExportError(`HTML Export Failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
       setIsExporting(false)
       setExportProgress(0)
+      toast.error('HTML export failed')
     }
   }
 
+  const debugExport = () => {
+    console.log('Export Debug Info:', {
+      previewRefExists: !!previewRef.current,
+      contentLength: content.length,
+      fileName: fileName,
+      baseName: baseName,
+      previewContent: previewRef.current?.innerHTML?.substring(0, 200),
+      svgElements: previewRef.current?.querySelectorAll('svg').length || 0,
+      overflowElement: !!previewRef.current?.querySelector('[class*="overflow-auto"]'),
+    })
+    
+    if (previewRef.current) {
+      const svgs = previewRef.current.querySelectorAll('svg')
+      svgs.forEach((svg, i) => {
+        console.log(`SVG ${i}:`, {
+          id: svg.id,
+          width: svg.getAttribute('width') || svg.clientWidth,
+          height: svg.getAttribute('height') || svg.clientHeight,
+          viewBox: svg.getAttribute('viewBox'),
+          visible: svg.style.visibility !== 'hidden' && svg.style.display !== 'none'
+        })
+      })
+    }
+    
+    toast.success('Debug info logged to console')
+  }
+
   const exportMarkdown = () => {
-    const blob = new Blob([content], { type: 'text/markdown' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = fileName
-    a.click()
-    URL.revokeObjectURL(url)
+    try {
+      const blob = new Blob([content], { type: 'text/markdown;charset=utf-8' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = fileName
+      a.style.display = 'none'
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+      toast.success(`Markdown exported successfully: ${fileName}`)
+    } catch (error) {
+      console.error('Markdown export error:', error)
+      setExportError(error instanceof Error ? error.message : 'Failed to export Markdown')
+    }
   }
 
   return (
@@ -337,6 +469,22 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
             </Button>
             <p className="text-xs text-muted-foreground mt-1 ml-7">
               Original Markdown file
+            </p>
+          </div>
+
+          <Separator />
+          
+          <div>
+            <Button
+              onClick={debugExport}
+              variant="ghost"
+              className="w-full justify-start gap-2"
+              size="sm"
+            >
+              Debug Export
+            </Button>
+            <p className="text-xs text-muted-foreground mt-1">
+              Log debug info to console
             </p>
           </div>
         </div>
