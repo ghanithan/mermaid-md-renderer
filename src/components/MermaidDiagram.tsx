@@ -101,8 +101,8 @@ export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
       }
     }
 
-    // Use a longer delay to ensure DOM is ready and avoid race conditions
-    const timer = setTimeout(renderDiagram, 300)
+    // Use a shorter delay for quicker testing
+    const timer = setTimeout(renderDiagram, 100)
     return () => clearTimeout(timer)
   }, [code, id])
 

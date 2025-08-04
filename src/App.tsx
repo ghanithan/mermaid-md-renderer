@@ -2,7 +2,6 @@ import React, { useState, useRef } from "react"
 import { FileDropZone } from "@/components/FileDropZone"
 import { DocumentPreview } from "@/components/DocumentPreview"
 import { ExportControls } from "@/components/ExportControls"
-import { MermaidTest } from "@/components/MermaidTest"
 import { Button } from "@/components/ui/button"
 import { X, FileText, Download } from "@phosphor-icons/react"
 import { toast, Toaster } from "sonner"
@@ -22,107 +21,22 @@ function App() {
         {
           id: "sample-1",
           title: "Flowchart Example",
-          content: `# Flowchart Example
-
-This document demonstrates a simple flowchart using Mermaid.
-
-## Process Flow
-
-\`\`\`mermaid
-graph TD
-    A[Start] --> B{Is it working?}
-    B -->|Yes| C[Great!]
-    B -->|No| D[Debug]
-    D --> E[Fix Issue]
-    E --> B
-    C --> F[End]
-\`\`\`
-
-The diagram above shows a typical debugging process.
-
-## Additional Notes
-
-This is how you can include Mermaid diagrams in your Notion documents.`
+          content: "# Flowchart Example\n\nThis document demonstrates a simple flowchart using Mermaid.\n\n## Process Flow\n\n```mermaid\ngraph TD\n    A[Start] --> B{Is it working?}\n    B -->|Yes| C[Great!]\n    B -->|No| D[Debug]\n    D --> E[Fix Issue]\n    E --> B\n    C --> F[End]\n```\n\nThe diagram above shows a typical debugging process.\n\n## Additional Notes\n\nThis is how you can include Mermaid diagrams in your Notion documents."
         },
         {
           id: "sample-2", 
           title: "Sequence Diagram",
-          content: `# Sequence Diagram Example
-
-Here's an example of a sequence diagram:
-
-\`\`\`mermaid
-sequenceDiagram
-    participant U as User
-    participant A as Application
-    participant D as Database
-    
-    U->>A: Login Request
-    A->>D: Validate User
-    D-->>A: User Valid
-    A-->>U: Login Success
-    
-    U->>A: Get Data
-    A->>D: Query Data
-    D-->>A: Return Data
-    A-->>U: Display Data
-\`\`\`
-
-This shows a typical login and data retrieval flow.`
+          content: "# Sequence Diagram Example\n\nHere's an example of a sequence diagram:\n\n```mermaid\nsequenceDiagram\n    participant U as User\n    participant A as Application\n    participant D as Database\n    \n    U->>A: Login Request\n    A->>D: Validate User\n    D-->>A: User Valid\n    A-->>U: Login Success\n    \n    U->>A: Get Data\n    A->>D: Query Data\n    D-->>A: Return Data\n    A-->>U: Display Data\n```\n\nThis shows a typical login and data retrieval flow."
         },
         {
           id: "sample-3",
           title: "Complex Example",
-          content: `# Complex Document Example
-
-This document shows multiple Mermaid diagrams and formatting.
-
-## System Architecture
-
-\`\`\`mermaid
-graph TB
-    subgraph "Frontend"
-        A[React App]
-        B[State Management]
-    end
-    
-    subgraph "Backend"
-        C[API Gateway]
-        D[Microservices]
-        E[Database]
-    end
-    
-    A --> C
-    B --> A
-    C --> D
-    D --> E
-\`\`\`
-
-## User Journey
-
-\`\`\`mermaid
-journey
-    title User Experience Journey
-    section Discovery
-      Visit website: 5: User
-      Browse features: 4: User
-      Read documentation: 3: User
-    section Trial
-      Sign up: 4: User
-      Complete onboarding: 3: User
-      Use core features: 5: User
-    section Adoption
-      Integrate workflow: 5: User
-      Share with team: 4: User
-      Provide feedback: 3: User
-\`\`\`
-
-This demonstrates various diagram types working together.`
+          content: "# Complex Document Example\n\nThis document shows multiple Mermaid diagrams and formatting.\n\n## System Architecture\n\n```mermaid\ngraph TB\n    subgraph \"Frontend\"\n        A[React App]\n        B[State Management]\n    end\n    \n    subgraph \"Backend\"\n        C[API Gateway]\n        D[Microservices]\n        E[Database]\n    end\n    \n    A --> C\n    B --> A\n    C --> D\n    D --> E\n```\n\n## User Journey\n\n```mermaid\njourney\n    title User Experience Journey\n    section Discovery\n      Visit website: 5: User\n      Browse features: 4: User\n      Read documentation: 3: User\n    section Trial\n      Sign up: 4: User\n      Complete onboarding: 3: User\n      Use core features: 5: User\n    section Adoption\n      Integrate workflow: 5: User\n      Share with team: 4: User\n      Provide feedback: 3: User\n```\n\nThis demonstrates various diagram types working together."
         }
       ]
       setSampleDocs(samples)
     }
-  }, [sampleDocs, setSampleDocs])
+  }, [sampleDocs.length, setSampleDocs])
 
   const handleFileSelect = async (selectedFile: File) => {
     try {
@@ -147,6 +61,11 @@ This demonstrates various diagram types working together.`
     const mockFile = new File([sampleDoc.content], sampleDoc.title, { type: 'text/markdown' })
     setFile(mockFile)
     setContent(sampleDoc.content)
+    console.log('App: Loading sample document', { 
+      title: sampleDoc.title, 
+      contentLength: sampleDoc.content.length,
+      contentSample: sampleDoc.content.substring(0, 200).replace(/\n/g, '\\n')
+    })
     toast.success(`Loaded sample: ${sampleDoc.title}`)
   }
 
@@ -247,11 +166,6 @@ This demonstrates various diagram types working together.`
                   Export to PDF or HTML with embedded images for seamless Google Docs import
                 </p>
               </div>
-            </div>
-
-            {/* Test Area - Temporary for debugging */}
-            <div className="mt-16 max-w-4xl mx-auto">
-              <MermaidTest />
             </div>
           </div>
         </div>
