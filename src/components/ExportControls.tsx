@@ -34,13 +34,30 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
       console.log('PDF Export: Starting...')
       setExportProgress(10)
 
-      // Find the actual content div inside the preview
+      // Find the actual content div inside the preview and prepare it for capture
       const contentDiv = previewRef.current.querySelector('[class*="overflow-auto"]') || previewRef.current
+      
+      // Store original styles
+      const originalOverflow = contentDiv.style.overflow
+      const originalMaxHeight = contentDiv.style.maxHeight
+      const originalHeight = contentDiv.style.height
+      
+      // Temporarily remove scroll restrictions for full capture
+      contentDiv.style.overflow = 'visible'
+      contentDiv.style.maxHeight = 'none'
+      contentDiv.style.height = 'auto'
+      contentDiv.scrollTop = 0
+      
       console.log('PDF Export: Found content div', { 
         width: contentDiv.clientWidth, 
         height: contentDiv.clientHeight,
-        scrollHeight: contentDiv.scrollHeight 
+        scrollHeight: contentDiv.scrollHeight,
+        scrollTop: contentDiv.scrollTop,
+        stylesModified: true
       })
+      
+      // Wait for layout to settle after style changes
+      await new Promise(resolve => setTimeout(resolve, 100))
       
       setExportProgress(20)
 
@@ -89,8 +106,21 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         logging: true, // Enable logging for debugging
         height: Math.min(contentDiv.scrollHeight, 10000), // Limit height to prevent memory issues
         windowHeight: Math.min(contentDiv.scrollHeight, 10000),
+        scrollX: 0,  // Ensure we start from the left
+        scrollY: 0,  // Ensure we start from the top
+        x: 0,        // Start capture from x=0
+        y: 0,        // Start capture from y=0
         onclone: (clonedDoc) => {
           console.log('PDF Export: Cloning document...')
+          // Reset any scroll positions in the clone
+          const clonedScrollables = clonedDoc.querySelectorAll('[class*="overflow"], [style*="overflow"]')
+          clonedScrollables.forEach(el => {
+            if (el instanceof HTMLElement) {
+              el.scrollTop = 0
+              el.scrollLeft = 0
+            }
+          })
+          
           // Ensure all SVGs are visible in the clone
           const clonedSvgs = clonedDoc.querySelectorAll('svg')
           clonedSvgs.forEach((svg, index) => {
@@ -112,20 +142,21 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
       })
       setExportProgress(70)
 
-      // Create PDF with proper sizing
+      // Create PDF with proper sizing and positioning
       const imgData = canvas.toDataURL('image/png', 0.9) // Slightly reduced quality for smaller file
       const pdf = new jsPDF('p', 'mm', 'a4')
       
       const pageWidth = 210 // A4 width in mm
       const pageHeight = 297 // A4 height in mm
-      const margin = 15
+      const margin = 20 // Increased margin to prevent cutoff
       const imgWidth = pageWidth - (margin * 2)
       const imgHeight = (canvas.height * imgWidth) / canvas.width
 
       console.log('PDF Export: Adding image to PDF', {
         imgWidth,
         imgHeight,
-        pageHeight: pageHeight - (margin * 2)
+        pageHeight: pageHeight - (margin * 2),
+        margin
       })
 
       // If content is taller than one page, split it
@@ -146,6 +177,7 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
           yPosition += pageContentHeight
         }
       } else {
+        // Single page - ensure proper positioning from top
         pdf.addImage(imgData, 'PNG', margin, margin, imgWidth, imgHeight)
       }
       
@@ -156,6 +188,11 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
       pdf.save(`${baseName}.pdf`)
       setExportProgress(100)
       toast.success(`PDF exported successfully: ${baseName}.pdf`)
+
+      // Restore original styles
+      contentDiv.style.overflow = originalOverflow
+      contentDiv.style.maxHeight = originalMaxHeight  
+      contentDiv.style.height = originalHeight
 
       setTimeout(() => {
         setIsExporting(false)
@@ -171,6 +208,15 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         contentDivExists: !!(previewRef.current?.querySelector('[class*="overflow-auto"]')),
         svgCount: previewRef.current?.querySelectorAll('svg').length || 0,
       })
+      
+      // Restore styles even on error
+      const contentDiv = previewRef.current?.querySelector('[class*="overflow-auto"]') || previewRef.current
+      if (contentDiv) {
+        contentDiv.style.overflow = ''
+        contentDiv.style.maxHeight = ''
+        contentDiv.style.height = ''
+      }
+      
       setExportError(`PDF Export Failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
       setIsExporting(false)
       setExportProgress(0)

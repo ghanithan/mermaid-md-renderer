@@ -16,7 +16,7 @@
 }
 
 :root {
-  /* Professional blue-orange complementary palette */
+  /* Professional blue-orange complementary palette with hex values for better compatibility */
   --background: #ffffff;
   --foreground: #1a1a1a;
   
