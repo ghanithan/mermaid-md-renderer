@@ -2,6 +2,7 @@ import React, { useState, useRef } from "react"
 import { FileDropZone } from "@/components/FileDropZone"
 import { DocumentPreview } from "@/components/DocumentPreview"
 import { ExportControls } from "@/components/ExportControls"
+import { MermaidTest } from "@/components/MermaidTest"
 import { Button } from "@/components/ui/button"
 import { X, FileText, Download } from "@phosphor-icons/react"
 import { toast, Toaster } from "sonner"
@@ -68,6 +69,55 @@ sequenceDiagram
 \`\`\`
 
 This shows a typical login and data retrieval flow.`
+        },
+        {
+          id: "sample-3",
+          title: "Complex Example",
+          content: `# Complex Document Example
+
+This document shows multiple Mermaid diagrams and formatting.
+
+## System Architecture
+
+\`\`\`mermaid
+graph TB
+    subgraph "Frontend"
+        A[React App]
+        B[State Management]
+    end
+    
+    subgraph "Backend"
+        C[API Gateway]
+        D[Microservices]
+        E[Database]
+    end
+    
+    A --> C
+    B --> A
+    C --> D
+    D --> E
+\`\`\`
+
+## User Journey
+
+\`\`\`mermaid
+journey
+    title User Experience Journey
+    section Discovery
+      Visit website: 5: User
+      Browse features: 4: User
+      Read documentation: 3: User
+    section Trial
+      Sign up: 4: User
+      Complete onboarding: 3: User
+      Use core features: 5: User
+    section Adoption
+      Integrate workflow: 5: User
+      Share with team: 4: User
+      Provide feedback: 3: User
+\`\`\`
+
+This demonstrates various diagram types working together.`
         }
       ]
       setSampleDocs(samples)
@@ -197,6 +247,11 @@ This shows a typical login and data retrieval flow.`
                   Export to PDF or HTML with embedded images for seamless Google Docs import
                 </p>
               </div>
+            </div>
+
+            {/* Test Area - Temporary for debugging */}
+            <div className="mt-16 max-w-4xl mx-auto">
+              <MermaidTest />
             </div>
           </div>
         </div>

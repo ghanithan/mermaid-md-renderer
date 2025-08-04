@@ -11,6 +11,39 @@ interface MermaidDiagramProps {
 // Initialize mermaid once when the module loads
 let mermaidInitialized = false
 
+const initializeMermaid = async () => {
+  if (!mermaidInitialized) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'default',
+      securityLevel: 'loose',
+      fontFamily: 'Inter, system-ui, sans-serif',
+      themeVariables: {
+        primaryColor: '#3b82f6',
+        primaryTextColor: '#1e293b',
+        primaryBorderColor: '#e2e8f0',
+        lineColor: '#64748b',
+        secondaryColor: '#f1f5f9',
+        tertiaryColor: '#f8fafc'
+      },
+      flowchart: {
+        useMaxWidth: true,
+        htmlLabels: true,
+        curve: 'basis'
+      },
+      sequence: {
+        useMaxWidth: true,
+        diagramMarginX: 50,
+        diagramMarginY: 10
+      },
+      gantt: {
+        useMaxWidth: true
+      }
+    })
+    mermaidInitialized = true
+  }
+}
+
 export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
   const elementRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
@@ -19,6 +52,8 @@ export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
   useEffect(() => {
     const renderDiagram = async () => {
       if (!elementRef.current || !code.trim()) {
+        console.log('MermaidDiagram: No element ref or empty code')
+        setIsLoading(false)
         return
       }
       
@@ -26,23 +61,8 @@ export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
       setError(null)
       
       try {
-        // Configure mermaid - only initialize once globally
-        if (!mermaidInitialized) {
-          mermaid.initialize({
-            startOnLoad: false,
-            theme: 'default',
-            securityLevel: 'loose',
-            fontFamily: 'Inter, system-ui, sans-serif',
-            flowchart: {
-              useMaxWidth: true,
-              htmlLabels: true
-            },
-            sequence: {
-              useMaxWidth: true
-            }
-          })
-          mermaidInitialized = true
-        }
+        // Initialize mermaid
+        await initializeMermaid()
 
         // Clear previous content
         elementRef.current.innerHTML = ''
@@ -50,10 +70,14 @@ export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
         // Create a unique ID for this render
         const renderId = `mermaid-${id}-${Date.now()}`
         
-        // Render the diagram
-        const { svg } = await mermaid.render(renderId, code)
+        // Clean the code - remove any extra whitespace
+        const cleanCode = code.trim()
+        console.log('MermaidDiagram: Rendering diagram', { id, renderId, code: cleanCode.substring(0, 100) })
         
-        if (elementRef.current) {
+        // Render the diagram
+        const { svg } = await mermaid.render(renderId, cleanCode)
+        
+        if (elementRef.current && svg) {
           elementRef.current.innerHTML = svg
           
           // Style the SVG for better appearance
@@ -63,18 +87,22 @@ export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
             svgElement.style.height = 'auto'
             svgElement.style.background = 'transparent'
             svgElement.style.display = 'block'
+            svgElement.style.margin = '0 auto'
           }
+          
+          console.log('MermaidDiagram: Successfully rendered and styled SVG')
         }
       } catch (err) {
         console.error('Mermaid rendering error:', err)
-        setError(err instanceof Error ? err.message : 'Failed to render diagram')
+        const errorMessage = err instanceof Error ? err.message : 'Failed to render diagram'
+        setError(errorMessage)
       } finally {
         setIsLoading(false)
       }
     }
 
-    // Add a small delay to ensure DOM is ready
-    const timer = setTimeout(renderDiagram, 100)
+    // Use a longer delay to ensure DOM is ready and avoid race conditions
+    const timer = setTimeout(renderDiagram, 300)
     return () => clearTimeout(timer)
   }, [code, id])
 

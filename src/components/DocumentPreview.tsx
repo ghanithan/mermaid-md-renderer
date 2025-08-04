@@ -12,18 +12,24 @@ export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
   const mermaidBlocks: { id: string; code: string }[] = []
   let processedContent = content
 
-  // More robust regex pattern for mermaid blocks - handles both \n and \r\n
-  const mermaidRegex = /```mermaid\s*\r?\n([\s\S]*?)\r?\n\s*```/g
+  // More robust regex pattern for mermaid blocks - handles various spacing and line endings
+  const mermaidRegex = /```\s*mermaid\s*\r?\n([\s\S]*?)\r?\n\s*```/g
   let match
   let index = 0
+  
+  // Reset regex lastIndex to ensure we find all matches
+  mermaidRegex.lastIndex = 0
   
   while ((match = mermaidRegex.exec(content)) !== null) {
     const id = `diagram-${index++}`
     const code = match[1].trim()
-    mermaidBlocks.push({ id, code })
     
-    // Replace with a placeholder that we'll process later
-    processedContent = processedContent.replace(match[0], `__MERMAID_PLACEHOLDER_${id}__`)
+    if (code) { // Only add non-empty code blocks
+      mermaidBlocks.push({ id, code })
+      
+      // Replace with a placeholder that we'll process later
+      processedContent = processedContent.replace(match[0], `__MERMAID_PLACEHOLDER_${id}__`)
+    }
   }
 
   // Configure marked for better rendering
