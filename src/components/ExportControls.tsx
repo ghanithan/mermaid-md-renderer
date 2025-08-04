@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { Download, FilePdf, FileHtml, Image as ImageIcon, Copy } from "@phosphor-icons/react"
+import { Download, FilePdf, FileHtml, Image as ImageIcon } from "@phosphor-icons/react"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
@@ -19,13 +19,11 @@ interface ExportControlsProps {
 export function ExportControls({ content, fileName, previewRef }: ExportControlsProps) {
   const [pdfExporting, setPdfExporting] = useState(false)
   const [htmlExporting, setHtmlExporting] = useState(false)
-  const [copyExporting, setCopyExporting] = useState(false)
   const [pdfProgress, setPdfProgress] = useState(0)
   const [htmlProgress, setHtmlProgress] = useState(0)
-  const [copyProgress, setCopyProgress] = useState(0)
   const [exportError, setExportError] = useState<string | null>(null)
   
-  const isAnyExporting = pdfExporting || htmlExporting || copyExporting
+  const isAnyExporting = pdfExporting || htmlExporting
 
   const baseName = fileName.replace('.md', '')
 
@@ -473,149 +471,6 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
     }
   }
 
-  const copyHTMLToClipboard = async () => {
-    setCopyExporting(true)
-    setCopyProgress(0)
-    setExportError(null)
-
-    try {
-      setCopyProgress(20)
-
-      // Process mermaid diagrams to base64 images (same logic as exportToHTML)
-      const mermaidBlocks: { placeholder: string; code: string; imageData?: string }[] = []
-      let processedContent = content
-
-      const mermaidRegex = /```mermaid\s*\n([\s\S]*?)\n```/gi
-      let match
-      let index = 0
-
-      while ((match = mermaidRegex.exec(content)) !== null) {
-        const placeholder = `__MERMAID_${index++}__`
-        mermaidBlocks.push({ placeholder, code: match[1].trim() })
-        processedContent = processedContent.replace(match[0], placeholder)
-      }
-
-      setCopyProgress(40)
-
-      // Convert diagrams to images by finding them in the DOM
-      if (previewRef.current && mermaidBlocks.length > 0) {
-        const svgElements = previewRef.current.querySelectorAll('svg')
-        
-        for (let i = 0; i < Math.min(mermaidBlocks.length, svgElements.length); i++) {
-          try {
-            const svgElement = svgElements[i]
-            
-            // Create a temporary container for the SVG
-            const tempContainer = document.createElement('div')
-            tempContainer.style.position = 'absolute'
-            tempContainer.style.left = '-9999px'
-            tempContainer.style.background = 'white'
-            tempContainer.style.padding = '20px'
-            
-            // Clone the SVG
-            const clonedSvg = svgElement.cloneNode(true) as SVGElement
-            clonedSvg.style.background = 'white'
-            tempContainer.appendChild(clonedSvg)
-            document.body.appendChild(tempContainer)
-            
-            // Convert to canvas and then to base64
-            const canvas = await html2canvas(tempContainer, {
-              backgroundColor: '#ffffff',
-              scale: 2,
-              logging: false,
-              useCORS: true
-            })
-            
-            const base64 = canvas.toDataURL('image/png', 1.0)
-            mermaidBlocks[i].imageData = base64
-            
-            // Clean up
-            document.body.removeChild(tempContainer)
-            
-          } catch (error) {
-            console.warn('Failed to convert diagram to image:', error)
-            // Keep the block without image data for fallback
-          }
-        }
-      }
-
-      setCopyProgress(70)
-
-      // Replace placeholders with images or fallback code blocks
-      for (const block of mermaidBlocks) {
-        if (block.imageData) {
-          processedContent = processedContent.replace(
-            block.placeholder,
-            `<div style="text-align: center; margin: 2rem 0;"><img src="${block.imageData}" alt="Mermaid Diagram" style="max-width: 100%; height: auto; border: 1px solid #e5e5e5; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);" /></div>`
-          )
-        } else {
-          // Fallback to code block
-          processedContent = processedContent.replace(
-            block.placeholder,
-            `\`\`\`mermaid\n${block.code}\n\`\`\``
-          )
-        }
-      }
-
-      setCopyProgress(85)
-
-      // Convert markdown to HTML
-      const htmlContent = marked(processedContent)
-
-      setCopyProgress(90)
-
-      // Create styled HTML content for clipboard (more compact than full document)
-      const styledHTML = `<div style="font-family: 'Inter', system-ui, -apple-system, sans-serif; line-height: 1.6; color: #1a1a1a; background: #ffffff;">
-        <style>
-          h1, h2, h3, h4, h5, h6 { font-weight: 600; margin-top: 2rem; margin-bottom: 1rem; line-height: 1.2; }
-          h1 { font-size: 2rem; border-bottom: 1px solid #e5e5e5; padding-bottom: 0.5rem; }
-          h2 { font-size: 1.5rem; }
-          h3 { font-size: 1.25rem; }
-          p { margin-bottom: 1rem; }
-          ul, ol { margin: 1rem 0; padding-left: 2rem; }
-          li { margin: 0.25rem 0; }
-          blockquote { border-left: 4px solid #3b82f6; padding-left: 1rem; margin: 1.5rem 0; font-style: italic; color: #6b7280; }
-          code { background: #f3f4f6; padding: 0.125rem 0.25rem; border-radius: 0.25rem; font-size: 0.875rem; font-family: 'JetBrains Mono', monospace; }
-          pre { background: #f3f4f6; padding: 1rem; border-radius: 0.5rem; overflow-x: auto; margin: 1rem 0; }
-          pre code { background: none; padding: 0; }
-          table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
-          th, td { border: 1px solid #e5e5e5; padding: 0.5rem; text-align: left; }
-          th { background: #f3f4f6; font-weight: 600; }
-          a { color: #3b82f6; text-decoration: underline; }
-          a:hover { opacity: 0.8; }
-          img { max-width: 100%; height: auto; display: block; margin: 1rem auto; }
-        </style>
-        ${htmlContent}
-      </div>`
-
-      setCopyProgress(95)
-
-      // Copy to clipboard
-      await navigator.clipboard.writeText(styledHTML)
-
-      setCopyProgress(100)
-      toast.success('HTML copied to clipboard!')
-
-      setTimeout(() => {
-        setCopyExporting(false)
-        setCopyProgress(0)
-      }, 1000)
-
-    } catch (error) {
-      console.error('Copy HTML error:', error)
-      console.error('Copy HTML error details:', {
-        message: error instanceof Error ? error.message : String(error),
-        stack: error instanceof Error ? error.stack : undefined,
-        previewExists: !!previewRef.current,
-        contentLength: content.length,
-      })
-      setExportError(`Copy HTML Failed: ${error instanceof Error ? error.message : 'Unknown error'}`)
-      setCopyExporting(false)
-      setCopyProgress(0)
-      toast.error('Failed to copy HTML to clipboard')
-    }
-  }
-
   const debugExport = () => {
     console.log('Export Debug Info:', {
       previewRefExists: !!previewRef.current,
@@ -678,25 +533,22 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
           </Alert>
         )}
 
-        {(pdfExporting || htmlExporting || copyExporting) && (
+        {(pdfExporting || htmlExporting) && (
           <div className="space-y-2">
             <div className="flex items-center justify-between text-sm">
               <span>
                 {pdfExporting && 'Exporting PDF...'}
                 {htmlExporting && 'Exporting HTML...'}
-                {copyExporting && 'Copying HTML...'}
               </span>
               <span>
                 {pdfExporting && `${pdfProgress}%`}
                 {htmlExporting && `${htmlProgress}%`}
-                {copyExporting && `${copyProgress}%`}
               </span>
             </div>
             <Progress 
               value={
                 pdfExporting ? pdfProgress :
-                htmlExporting ? htmlProgress :
-                copyExporting ? copyProgress : 0
+                htmlExporting ? htmlProgress : 0
               } 
               className="w-full" 
             />
@@ -732,22 +584,6 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
             </Button>
             <p className="text-xs text-muted-foreground mt-1 ml-7">
               HTML file with base64 images for Google Docs
-            </p>
-          </div>
-
-          <div>
-            <Button
-              onClick={copyHTMLToClipboard}
-              disabled={isAnyExporting}
-              variant="outline"
-              className="w-full justify-start gap-2"
-              size="lg"
-            >
-              <Copy size={20} />
-              Copy HTML to Clipboard
-            </Button>
-            <p className="text-xs text-muted-foreground mt-1 ml-7">
-              Copy styled HTML with embedded images for pasting
             </p>
           </div>
 
