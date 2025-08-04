@@ -21,12 +21,53 @@ function App() {
         {
           id: "sample-1",
           title: "Flowchart Example",
-          content: "# Flowchart Example\n\nThis document demonstrates a simple flowchart using Mermaid.\n\n## Process Flow\n\n```mermaid\ngraph TD\n    A[Start] --> B{Is it working?}\n    B -->|Yes| C[Great!]\n    B -->|No| D[Debug]\n    D --> E[Fix Issue]\n    E --> B\n    C --> F[End]\n```\n\nThe diagram above shows a typical debugging process.\n\n## Additional Notes\n\nThis is how you can include Mermaid diagrams in your Notion documents."
+          content: `# Flowchart Example
+
+This document demonstrates a simple flowchart using Mermaid.
+
+## Process Flow
+
+\`\`\`mermaid
+graph TD
+    A[Start] --> B{Is it working?}
+    B -->|Yes| C[Great!]
+    B -->|No| D[Debug]
+    D --> E[Fix Issue]
+    E --> B
+    C --> F[End]
+\`\`\`
+
+The diagram above shows a typical debugging process.
+
+## Additional Notes
+
+This is how you can include Mermaid diagrams in your Notion documents.`
         },
         {
           id: "sample-2", 
           title: "Sequence Diagram",
-          content: "# Sequence Diagram Example\n\nHere's an example of a sequence diagram:\n\n```mermaid\nsequenceDiagram\n    participant U as User\n    participant A as Application\n    participant D as Database\n    \n    U->>A: Login Request\n    A->>D: Validate User\n    D-->>A: User Valid\n    A-->>U: Login Success\n    \n    U->>A: Get Data\n    A->>D: Query Data\n    D-->>A: Return Data\n    A-->>U: Display Data\n```\n\nThis shows a typical login and data retrieval flow."
+          content: `# Sequence Diagram Example
+
+Here's an example of a sequence diagram:
+
+\`\`\`mermaid
+sequenceDiagram
+    participant U as User
+    participant A as Application
+    participant D as Database
+    
+    U->>A: Login Request
+    A->>D: Validate User
+    D-->>A: User Valid
+    A-->>U: Login Success
+    
+    U->>A: Get Data
+    A->>D: Query Data
+    D-->>A: Return Data
+    A-->>U: Display Data
+\`\`\`
+
+This shows a typical login and data retrieval flow.`
         }
       ]
       setSampleDocs(samples)

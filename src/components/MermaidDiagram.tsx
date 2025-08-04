@@ -8,6 +8,9 @@ interface MermaidDiagramProps {
   id: string
 }
 
+// Initialize mermaid once when the module loads
+let mermaidInitialized = false
+
 export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
   const elementRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
@@ -15,23 +18,31 @@ export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
 
   useEffect(() => {
     const renderDiagram = async () => {
-      if (!elementRef.current || !code.trim()) return
+      if (!elementRef.current || !code.trim()) {
+        return
+      }
       
       setIsLoading(true)
       setError(null)
       
       try {
-        // Configure mermaid
-        mermaid.initialize({
-          startOnLoad: false,
-          theme: 'default',
-          securityLevel: 'loose',
-          fontFamily: 'Inter, system-ui, sans-serif',
-          flowchart: {
-            useMaxWidth: true,
-            htmlLabels: true
-          }
-        })
+        // Configure mermaid - only initialize once globally
+        if (!mermaidInitialized) {
+          mermaid.initialize({
+            startOnLoad: false,
+            theme: 'default',
+            securityLevel: 'loose',
+            fontFamily: 'Inter, system-ui, sans-serif',
+            flowchart: {
+              useMaxWidth: true,
+              htmlLabels: true
+            },
+            sequence: {
+              useMaxWidth: true
+            }
+          })
+          mermaidInitialized = true
+        }
 
         // Clear previous content
         elementRef.current.innerHTML = ''
@@ -41,17 +52,19 @@ export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
         
         // Render the diagram
         const { svg } = await mermaid.render(renderId, code)
-        elementRef.current.innerHTML = svg
         
-        // Style the SVG for better appearance
-        const svgElement = elementRef.current.querySelector('svg')
-        if (svgElement) {
-          svgElement.style.maxWidth = '100%'
-          svgElement.style.height = 'auto'
-          svgElement.style.background = 'transparent'
+        if (elementRef.current) {
+          elementRef.current.innerHTML = svg
+          
+          // Style the SVG for better appearance
+          const svgElement = elementRef.current.querySelector('svg')
+          if (svgElement) {
+            svgElement.style.maxWidth = '100%'
+            svgElement.style.height = 'auto'
+            svgElement.style.background = 'transparent'
+            svgElement.style.display = 'block'
+          }
         }
-        
-        console.log('Mermaid diagram rendered successfully')
       } catch (err) {
         console.error('Mermaid rendering error:', err)
         setError(err instanceof Error ? err.message : 'Failed to render diagram')
@@ -60,7 +73,9 @@ export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
       }
     }
 
-    renderDiagram()
+    // Add a small delay to ensure DOM is ready
+    const timer = setTimeout(renderDiagram, 100)
+    return () => clearTimeout(timer)
   }, [code, id])
 
   if (error) {

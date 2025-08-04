@@ -12,13 +12,10 @@ export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
   const mermaidBlocks: { id: string; code: string }[] = []
   let processedContent = content
 
-  // Simple regex pattern for mermaid blocks
-  const mermaidRegex = /```mermaid\s*\n([\s\S]*?)\n\s*```/g
+  // More robust regex pattern for mermaid blocks - handles both \n and \r\n
+  const mermaidRegex = /```mermaid\s*\r?\n([\s\S]*?)\r?\n\s*```/g
   let match
   let index = 0
-
-  // Reset regex lastIndex to avoid issues with global regex
-  mermaidRegex.lastIndex = 0
   
   while ((match = mermaidRegex.exec(content)) !== null) {
     const id = `diagram-${index++}`
