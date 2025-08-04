@@ -1,4 +1,4 @@
-import { useState, useRef } from "react"
+import React, { useState, useRef } from "react"
 import { FileDropZone } from "@/components/FileDropZone"
 import { DocumentPreview } from "@/components/DocumentPreview"
 import { ExportControls } from "@/components/ExportControls"
@@ -12,7 +12,26 @@ function App() {
   const [content, setContent] = useState<string>("")
   const [isDragOver, setIsDragOver] = useState(false)
   const previewRef = useRef<HTMLDivElement>(null)
-  const [sampleDocs] = useKV("sample-documents", [])
+  const [sampleDocs, setSampleDocs] = useKV("sample-documents", [])
+
+  // Initialize sample documents if none exist
+  React.useEffect(() => {
+    if (sampleDocs.length === 0) {
+      const samples = [
+        {
+          id: "sample-1",
+          title: "Flowchart Example",
+          content: "# Flowchart Example\n\nThis document demonstrates a simple flowchart using Mermaid.\n\n## Process Flow\n\n```mermaid\ngraph TD\n    A[Start] --> B{Is it working?}\n    B -->|Yes| C[Great!]\n    B -->|No| D[Debug]\n    D --> E[Fix Issue]\n    E --> B\n    C --> F[End]\n```\n\nThe diagram above shows a typical debugging process.\n\n## Additional Notes\n\nThis is how you can include Mermaid diagrams in your Notion documents."
+        },
+        {
+          id: "sample-2", 
+          title: "Sequence Diagram",
+          content: "# Sequence Diagram Example\n\nHere's an example of a sequence diagram:\n\n```mermaid\nsequenceDiagram\n    participant U as User\n    participant A as Application\n    participant D as Database\n    \n    U->>A: Login Request\n    A->>D: Validate User\n    D-->>A: User Valid\n    A-->>U: Login Success\n    \n    U->>A: Get Data\n    A->>D: Query Data\n    D-->>A: Return Data\n    A-->>U: Display Data\n```\n\nThis shows a typical login and data retrieval flow."
+        }
+      ]
+      setSampleDocs(samples)
+    }
+  }, [sampleDocs, setSampleDocs])
 
   const handleFileSelect = async (selectedFile: File) => {
     try {

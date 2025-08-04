@@ -15,7 +15,7 @@ export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
 
   useEffect(() => {
     const renderDiagram = async () => {
-      if (!elementRef.current) return
+      if (!elementRef.current || !code.trim()) return
       
       setIsLoading(true)
       setError(null)
@@ -26,14 +26,21 @@ export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
           startOnLoad: false,
           theme: 'default',
           securityLevel: 'loose',
-          fontFamily: 'Inter, system-ui, sans-serif'
+          fontFamily: 'Inter, system-ui, sans-serif',
+          flowchart: {
+            useMaxWidth: true,
+            htmlLabels: true
+          }
         })
 
         // Clear previous content
         elementRef.current.innerHTML = ''
         
+        // Create a unique ID for this render
+        const renderId = `mermaid-${id}-${Date.now()}`
+        
         // Render the diagram
-        const { svg } = await mermaid.render(`mermaid-${id}`, code)
+        const { svg } = await mermaid.render(renderId, code)
         elementRef.current.innerHTML = svg
         
         // Style the SVG for better appearance
@@ -43,6 +50,8 @@ export function MermaidDiagram({ code, id }: MermaidDiagramProps) {
           svgElement.style.height = 'auto'
           svgElement.style.background = 'transparent'
         }
+        
+        console.log('Mermaid diagram rendered successfully')
       } catch (err) {
         console.error('Mermaid rendering error:', err)
         setError(err instanceof Error ? err.message : 'Failed to render diagram')
