@@ -294,7 +294,74 @@ export function ExportControls({ content, fileName, previewRef }: ExportControls
         }
       }
 
+      setHtmlProgress(60)
+
+      // Process external image URLs to base64 (for HTML export compatibility)
+      const imageRegex = /!\[([^\]]*)\]\(([^)]+)\)/g
+      const imagePromises: Promise<void>[] = []
+      const imageReplacements: { original: string; replacement: string }[] = []
+      
+      let imageMatch
+      while ((imageMatch = imageRegex.exec(processedContent)) !== null) {
+        const [fullMatch, altText, imageUrl] = imageMatch
+        
+        // Skip if already base64
+        if (imageUrl.startsWith('data:')) {
+          continue
+        }
+        
+        const promise = (async () => {
+          try {
+            const response = await fetch(imageUrl)
+            if (!response.ok) throw new Error(`HTTP ${response.status}`)
+            
+            const blob = await response.blob()
+            const base64 = await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader()
+              reader.onload = () => resolve(reader.result as string)
+              reader.onerror = reject
+              reader.readAsDataURL(blob)
+            })
+            
+            imageReplacements.push({
+              original: fullMatch,
+              replacement: `![${altText}](${base64})`
+            })
+          } catch (error) {
+            console.warn('Failed to convert image to base64 for HTML export:', imageUrl, error)
+            // Keep original URL as fallback
+          }
+        })()
+        
+        imagePromises.push(promise)
+      }
+      
+      await Promise.all(imagePromises)
+      
+      // Apply image replacements
+      for (const { original, replacement } of imageReplacements) {
+        processedContent = processedContent.replace(original, replacement)
+      }
+
       setHtmlProgress(70)
+
+      // Replace placeholders with images or fallback code blocks
+      for (const block of mermaidBlocks) {
+        if (block.imageData) {
+          processedContent = processedContent.replace(
+            block.placeholder,
+            `<div style="text-align: center; margin: 2rem 0;"><img src="${block.imageData}" alt="Mermaid Diagram" style="max-width: 100%; height: auto; border: 1px solid #e5e5e5; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);" /></div>`
+          )
+        } else {
+          // Fallback to code block
+          processedContent = processedContent.replace(
+            block.placeholder,
+            `\`\`\`mermaid\n${block.code}\n\`\`\``
+          )
+        }
+      }
+
+      setHtmlProgress(85)
 
       // Replace placeholders with images or fallback code blocks
       for (const block of mermaidBlocks) {

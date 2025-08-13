@@ -8,14 +8,90 @@ interface DocumentPreviewProps {
   fileName: string
 }
 
+// Function to convert image URL to base64
+async function urlToBase64(url: string): Promise<string> {
+  try {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    
+    const blob = await response.blob()
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as string)
+      reader.onerror = reject
+      reader.readAsDataURL(blob)
+    })
+  } catch (error) {
+    console.warn('Failed to convert image to base64:', url, error)
+    return url // Fall back to original URL
+  }
+}
+
 export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
   const [renderedContent, setRenderedContent] = useState<React.ReactNode[]>([])
+  const [processedContent, setProcessedContent] = useState<string>("")
+  const [isProcessing, setIsProcessing] = useState(false)
+  
+  // Process images and convert to base64
+  useEffect(() => {
+    const processImages = async () => {
+      setIsProcessing(true)
+      let processed = content
+      
+      try {
+        const imageRegex = /!\[([^\]]*)\]\(([^)]+)\)/g
+        const imagePromises: Promise<{ original: string; replacement: string }>[] = []
+        
+        let match
+        while ((match = imageRegex.exec(content)) !== null) {
+          const [fullMatch, altText, imageUrl] = match
+          
+          // Skip if already base64
+          if (imageUrl.startsWith('data:')) {
+            continue
+          }
+          
+          // Create promise to convert image
+          const promise = urlToBase64(imageUrl).then(base64 => ({
+            original: fullMatch,
+            replacement: `![${altText}](${base64})`
+          }))
+          
+          imagePromises.push(promise)
+        }
+        
+        // Wait for all images to process
+        const imageReplacements = await Promise.all(imagePromises)
+        
+        // Apply replacements
+        for (const { original, replacement } of imageReplacements) {
+          processed = processed.replace(original, replacement)
+        }
+        
+        console.log('DocumentPreview: Processed images', {
+          originalLength: content.length,
+          processedLength: processed.length,
+          imageCount: imageReplacements.length
+        })
+        
+      } catch (error) {
+        console.error('Error processing images:', error)
+      }
+      
+      setProcessedContent(processed)
+      setIsProcessing(false)
+    }
+    
+    processImages()
+  }, [content])
   
   useEffect(() => {
+    if (!processedContent || isProcessing) return
+    
     const processContent = () => {
       // Extract mermaid blocks and replace with placeholders
       const mermaidBlocks: { id: string; code: string }[] = []
-      let processedContent = content
+      let workingContent = processedContent
       
       // Reset rendered content
       setRenderedContent([])
@@ -26,11 +102,11 @@ export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
       let index = 0
       
       console.log('DocumentPreview: Processing content', { 
-        contentLength: content.length, 
-        contentSample: content.substring(0, 300).replace(/\n/g, '\\n')
+        contentLength: processedContent.length, 
+        contentSample: processedContent.substring(0, 300).replace(/\n/g, '\\n')
       })
       
-      while ((match = mermaidRegex.exec(content)) !== null) {
+      while ((match = mermaidRegex.exec(processedContent)) !== null) {
         const id = `diagram-${Date.now()}-${index++}`
         const code = match[1].trim()
         
@@ -44,13 +120,13 @@ export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
         if (code) {
           mermaidBlocks.push({ id, code })
           // Replace with a placeholder that we'll process later
-          processedContent = processedContent.replace(match[0], `MERMAID_PLACEHOLDER_${id}`)
+          workingContent = workingContent.replace(match[0], `MERMAID_PLACEHOLDER_${id}`)
         }
       }
       
       console.log('DocumentPreview: Found mermaid blocks', { 
         count: mermaidBlocks.length, 
-        processedContentSample: processedContent.substring(0, 300).replace(/\n/g, '\\n')
+        processedContentSample: workingContent.substring(0, 300).replace(/\n/g, '\\n')
       })
 
       // Configure marked for better rendering
@@ -71,7 +147,7 @@ export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
       marked.setOptions({ renderer })
 
       // Convert markdown to HTML
-      const htmlContent = marked(processedContent)
+      const htmlContent = marked(workingContent)
 
       // Split content by mermaid placeholders and render accordingly
       const parts = htmlContent.split(/(MERMAID_PLACEHOLDER_[^<>\s]+)/)
@@ -120,7 +196,7 @@ export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
     }
     
     processContent()
-  }, [content, fileName])
+  }, [processedContent, fileName, isProcessing])
 
   return (
     <Card className="h-full">
@@ -130,6 +206,15 @@ export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
       </div>
       
       <div className="p-6 overflow-auto max-h-[calc(100vh-200px)]">
+        {isProcessing && (
+          <div className="flex items-center justify-center py-8">
+            <div className="flex items-center gap-3 text-muted-foreground">
+              <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
+              <span>Processing images...</span>
+            </div>
+          </div>
+        )}
+        
         <style jsx global>{`
           .prose {
             color: hsl(var(--foreground));
@@ -281,7 +366,7 @@ export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
           }
         `}</style>
         
-        {renderedContent}
+        {!isProcessing && renderedContent}
       </div>
     </Card>
   )
