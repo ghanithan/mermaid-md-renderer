@@ -14,29 +14,32 @@ function App() {
   const previewRef = useRef<HTMLDivElement>(null)
   const [sampleDocs, setSampleDocs] = useKV("sample-documents", [])
 
-  // Initialize sample documents if none exist
+  // Initialize sample documents if none exist or force refresh for new image sample
   React.useEffect(() => {
-    if (sampleDocs.length === 0) {
-      const samples = [
-        {
-          id: "sample-1",
-          title: "Flowchart Example",
-          content: "# Flowchart Example\n\nThis document demonstrates a simple flowchart using Mermaid.\n\n## Process Flow\n\n```mermaid\ngraph TD\n    A[Start] --> B{Is it working?}\n    B -->|Yes| C[Great!]\n    B -->|No| D[Debug]\n    D --> E[Fix Issue]\n    E --> B\n    C --> F[End]\n```\n\nThe diagram above shows a typical debugging process.\n\n## Additional Notes\n\nThis is how you can include Mermaid diagrams in your Notion documents."
-        },
-        {
-          id: "sample-2", 
-          title: "Sequence Diagram",
-          content: "# Sequence Diagram Example\n\nHere's an example of a sequence diagram:\n\n```mermaid\nsequenceDiagram\n    participant U as User\n    participant A as Application\n    participant D as Database\n    \n    U->>A: Login Request\n    A->>D: Validate User\n    D-->>A: User Valid\n    A-->>U: Login Success\n    \n    U->>A: Get Data\n    A->>D: Query Data\n    D-->>A: Return Data\n    A-->>U: Display Data\n```\n\nThis shows a typical login and data retrieval flow."
-        },
-        {
-          id: "sample-3",
-          title: "Complex Example",
-          content: "# Complex Document Example\n\nThis document shows multiple Mermaid diagrams and formatting.\n\n## System Architecture\n\n```mermaid\ngraph TB\n    subgraph \"Frontend\"\n        A[React App]\n        B[State Management]\n    end\n    \n    subgraph \"Backend\"\n        C[API Gateway]\n        D[Microservices]\n        E[Database]\n    end\n    \n    A --> C\n    B --> A\n    C --> D\n    D --> E\n```\n\n## User Journey\n\n```mermaid\njourney\n    title User Experience Journey\n    section Discovery\n      Visit website: 5: User\n      Browse features: 4: User\n      Read documentation: 3: User\n    section Trial\n      Sign up: 4: User\n      Complete onboarding: 3: User\n      Use core features: 5: User\n    section Adoption\n      Integrate workflow: 5: User\n      Share with team: 4: User\n      Provide feedback: 3: User\n```\n\nThis demonstrates various diagram types working together."
-        }
-      ]
-      setSampleDocs(samples)
-    }
-  }, [sampleDocs.length, setSampleDocs])
+    const samples = [
+      {
+        id: "sample-1",
+        title: "Flowchart Example",
+        content: "# Flowchart Example\n\nThis document demonstrates a simple flowchart using Mermaid.\n\n## Process Flow\n\n```mermaid\ngraph TD\n    A[Start] --> B{Is it working?}\n    B -->|Yes| C[Great!]\n    B -->|No| D[Debug]\n    D --> E[Fix Issue]\n    E --> B\n    C --> F[End]\n```\n\nThe diagram above shows a typical debugging process.\n\n## Additional Notes\n\nThis is how you can include Mermaid diagrams in your Notion documents."
+      },
+      {
+        id: "sample-2", 
+        title: "Sequence Diagram",
+        content: "# Sequence Diagram Example\n\nHere's an example of a sequence diagram:\n\n```mermaid\nsequenceDiagram\n    participant U as User\n    participant A as Application\n    participant D as Database\n    \n    U->>A: Login Request\n    A->>D: Validate User\n    D-->>A: User Valid\n    A-->>U: Login Success\n    \n    U->>A: Get Data\n    A->>D: Query Data\n    D-->>A: Return Data\n    A-->>U: Display Data\n```\n\nThis shows a typical login and data retrieval flow."
+      },
+      {
+        id: "sample-3",
+        title: "Complex Example",
+        content: "# Complex Document Example\n\nThis document shows multiple Mermaid diagrams and formatting.\n\n## System Architecture\n\n```mermaid\ngraph TB\n    subgraph \"Frontend\"\n        A[React App]\n        B[State Management]\n    end\n    \n    subgraph \"Backend\"\n        C[API Gateway]\n        D[Microservices]\n        E[Database]\n    end\n    \n    A --> C\n    B --> A\n    C --> D\n    D --> E\n```\n\n## User Journey\n\n```mermaid\njourney\n    title User Experience Journey\n    section Discovery\n      Visit website: 5: User\n      Browse features: 4: User\n      Read documentation: 3: User\n    section Trial\n      Sign up: 4: User\n      Complete onboarding: 3: User\n      Use core features: 5: User\n    section Adoption\n      Integrate workflow: 5: User\n      Share with team: 4: User\n      Provide feedback: 3: User\n```\n\nThis demonstrates various diagram types working together."
+      },
+      {
+        id: "sample-4",
+        title: "Mixed Content Example",
+        content: "# Mixed Content Document\n\nThis document demonstrates both images and Mermaid diagrams working together.\n\n## Sample Images\n\nHere's an example of an image that should load:\n\n![Sample Image](https://picsum.photos/400/200?random=1)\n\nAnd here's a flowchart below the image:\n\n```mermaid\ngraph LR\n    A[Image] --> B[Processing]\n    B --> C[Display]\n    C --> D[Success!]\n```\n\n## Multiple Images\n\n![Another Image](https://picsum.photos/300/150?random=2)\n\n![Third Image](https://picsum.photos/350/180?random=3)\n\n## Error Handling\n\nThis image should fail to load (demonstrating error state):\n\n![Broken Image](https://invalid-url-that-should-fail.com/image.jpg)\n\n## Final Diagram\n\n```mermaid\nsequenceDiagram\n    participant U as User\n    participant S as System\n    \n    U->>S: Upload Document\n    S->>S: Process Images\n    S->>S: Render Mermaid\n    S-->>U: Display Result\n```"
+      }
+    ]
+    setSampleDocs(samples)
+  }, [setSampleDocs])
 
   const handleFileSelect = async (selectedFile: File) => {
     try {

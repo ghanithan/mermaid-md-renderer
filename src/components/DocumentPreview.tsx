@@ -56,8 +56,19 @@ export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
       // Configure marked for better rendering
       marked.setOptions({
         breaks: true,
-        gfm: true
+        gfm: true,
+        renderer: new marked.Renderer()
       })
+
+      // Custom image renderer with proper error handling and styling
+      const renderer = new marked.Renderer()
+      renderer.image = function(href: string, title: string | null, text: string) {
+        const titleAttr = title ? ` title="${title}"` : ''
+        const altAttr = text ? ` alt="${text}"` : ''
+        return `<img src="${href}"${altAttr}${titleAttr} class="rendered-image" loading="lazy" onerror="this.classList.add('image-error')" onload="this.classList.add('image-loaded')" />`
+      }
+
+      marked.setOptions({ renderer })
 
       // Convert markdown to HTML
       const htmlContent = marked(processedContent)
@@ -197,6 +208,53 @@ export function DocumentPreview({ content, fileName }: DocumentPreviewProps) {
           .prose a:hover {
             color: hsl(var(--primary));
             opacity: 0.8;
+          }
+          
+          /* Image styling and loading states */
+          .prose .rendered-image {
+            max-width: 100%;
+            height: auto;
+            border-radius: 0.5rem;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+            margin: 1rem 0;
+            display: block;
+            transition: opacity 0.3s ease;
+          }
+          
+          .prose .rendered-image:not(.image-loaded):not(.image-error) {
+            opacity: 0.7;
+            background: linear-gradient(90deg, hsl(var(--muted)) 25%, transparent 50%, hsl(var(--muted)) 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s infinite;
+          }
+          
+          .prose .rendered-image.image-loaded {
+            opacity: 1;
+          }
+          
+          .prose .rendered-image.image-error {
+            opacity: 0.5;
+            border: 2px dashed hsl(var(--border));
+            background: hsl(var(--muted));
+            padding: 2rem;
+            text-align: center;
+            position: relative;
+          }
+          
+          .prose .rendered-image.image-error::before {
+            content: "🖼️ Image failed to load";
+            color: hsl(var(--muted-foreground));
+            font-size: 0.875rem;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            white-space: nowrap;
+          }
+          
+          @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
           }
           
           /* High-quality diagram rendering styles */
